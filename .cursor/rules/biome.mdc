@@ -1,0 +1,13 @@
+---
+description: 使用 Biome 格式化源码
+globs: "**/*.{ts,tsx,js,jsx,mjs,css,json,jsonc}"
+alwaysApply: false
+---
+
+# 格式化
+
+这个仓库用 Biome 格式化，不使用 Prettier。
+
+- 改完文件后执行 `npx biome format --write <files>`。
+- 风格以 `biome.json` 为准：2 空格、双引号、分号、行宽 100、LF。
+- 语法和 Next.js 规则仍用 ESLint（`npm run lint`）。不要启用 Biome linter 来代替它。

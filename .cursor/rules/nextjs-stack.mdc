@@ -1,0 +1,16 @@
+---
+description: Next.js 16 项目栈与文档约束
+alwaysApply: true
+---
+
+# Next.js 16 项目
+
+本仓库是 Next.js 16.5、React 19、Tailwind CSS 4，只用 App Router（`app/`）。
+
+写不熟悉的 Next API 前，先读 `node_modules/next/dist/docs/` 里对应页面。以当前安装版本的文档为准。
+
+- 路由放在 `app/`。不要新建 `pages/`，不要写 `middleware.ts`。请求拦截用项目根目录的 `proxy.ts`，导出函数 `proxy`。
+- 路径别名 `@/*` 指向项目根目录。
+- `next.config.ts` 已开启 `cacheComponents` 和 `partialPrefetching`，保持开启。
+- 不要手改 `next-env.d.ts` 和 `.next/`。
+- 这是一个 WordPress 式应用：单站点核心表、开发用 SQLite、生产用 Postgres 或 Neon、对象缓存优先 Redis。细则见 `wordpress-data` 规则。

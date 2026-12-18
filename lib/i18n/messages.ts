@@ -1,0 +1,643 @@
+import type { Locale } from "./locale";
+
+export const ERROR_CODES = [
+  "auth.invalid",
+  "auth.required",
+  "auth.secret",
+  "content.body",
+  "content.excerpt",
+  "content.missing",
+  "content.slug",
+  "content.slugReserved",
+  "content.slugTaken",
+  "content.slugUnique",
+  "content.status",
+  "content.title",
+  "media.missing",
+  "media.path",
+  "media.required",
+  "media.size",
+  "media.type",
+  "settings.dateFormat",
+  "settings.description",
+  "settings.media",
+  "settings.name",
+  "settings.perPage",
+  "settings.timeFormat",
+  "settings.timezone",
+  "setup.done",
+  "term.default",
+  "term.description",
+  "term.missing",
+  "term.name",
+  "term.parent",
+  "term.slug",
+  "user.displayName",
+  "user.email",
+  "user.emailTaken",
+  "user.lastAdmin",
+  "user.login",
+  "user.loginTaken",
+  "user.missing",
+  "user.password",
+  "user.passwordMismatch",
+  "user.passwordRequired",
+  "user.role",
+  "user.selfDelete",
+] as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
+
+export function isErrorCode(code: string): code is ErrorCode {
+  return ERROR_CODE_SET.has(code);
+}
+
+export type Messages = {
+  meta: {
+    admin: string;
+    pages: {
+      editPage: string;
+      editPost: string;
+      editUser: string;
+      login: string;
+      media: string;
+      newPage: string;
+      newPost: string;
+      newUser: string;
+      overview: string;
+      pages: string;
+      categories: string;
+      posts: string;
+      settings: string;
+      tags: string;
+      setup: string;
+      users: string;
+    };
+  };
+  nav: {
+    loading: string;
+    loadingAdmin: string;
+    categories: string;
+    logout: string;
+    media: string;
+    overview: string;
+    pages: string;
+    posts: string;
+    settings: string;
+    tags: string;
+    users: string;
+    viewSite: string;
+  };
+  locale: { en: string; label: string; zhCN: string };
+  common: {
+    backOverview: string;
+    cancel: string;
+    confirmDelete: string;
+    create: string;
+    createNamed: string;
+    date: string;
+    delete: string;
+    editNamed: string;
+    emptyNamed: string;
+    errorFallback: string;
+    errorTitle: string;
+    notFound: string;
+    retry: string;
+    save: string;
+    saved: string;
+    status: string;
+    submitting: string;
+    title: string;
+    untitled: string;
+    view: string;
+  };
+  content: {
+    addMedia: string;
+    alt: string;
+    body: string;
+    bold: string;
+    draft: string;
+    editorError: string;
+    excerpt: string;
+    heading: string;
+    image: string;
+    insert: string;
+    insertImage: string;
+    italic: string;
+    link: string;
+    linkInvalid: string;
+    linkUrl: string;
+    list: string;
+    noMedia: string;
+    noMediaResults: string;
+    numbered: string;
+    page: string;
+    post: string;
+    preview: string;
+    publish: string;
+    publishBox: string;
+    readMore: string;
+    remove: string;
+    searchMedia: string;
+    permalink: string;
+    slug: string;
+    slugHint: string;
+    startWriting: string;
+    subheading: string;
+    toolbarToggle: string;
+  };
+  users: {
+    administrator: string;
+    confirmPassword: string;
+    displayName: string;
+    editor: string;
+    email: string;
+    login: string;
+    newPassword: string;
+    password: string;
+    passwordOptional: string;
+    role: string;
+    unset: string;
+  };
+  media: { empty: string; hint: string; image: string; upload: string; uploaded: string };
+  settings: {
+    choose: string;
+    dateFormat: string;
+    description: string;
+    iconHint: string;
+    logoHint: string;
+    name: string;
+    perPage: string;
+    preview: string;
+    remove: string;
+    siteIcon: string;
+    siteLogo: string;
+    timeFormat: string;
+    timezone: string;
+  };
+  terms: {
+    addCategory: string;
+    addTag: string;
+    category: string;
+    categoryHint: string;
+    count: string;
+    defaultCategory: string;
+    description: string;
+    descriptionHint: string;
+    edit: string;
+    emptyTags: string;
+    name: string;
+    newTag: string;
+    none: string;
+    parent: string;
+    slug: string;
+    slugHint: string;
+    tag: string;
+    tagHint: string;
+  };
+  rest: { invalidId: string; unauthorized: string };
+  login: { password: string; submit: string; title: string; username: string };
+  setup: {
+    confirm: string;
+    displayName: string;
+    email: string;
+    intro: string;
+    password: string;
+    submit: string;
+    title: string;
+    username: string;
+  };
+  errors: Record<ErrorCode, string>;
+};
+
+export function fill(template: string, name: string) {
+  return template.replaceAll("{name}", name);
+}
+
+export function errorText(messages: Messages, code: string) {
+  return isErrorCode(code) ? messages.errors[code] : code;
+}
+
+export function getMessages(locale: Locale): Messages {
+  return locale === "en" ? en : zhCN;
+}
+
+export const zhCN: Messages = {
+  meta: {
+    admin: "后台",
+    pages: {
+      editPage: "编辑页面",
+      editPost: "编辑文章",
+      editUser: "编辑用户",
+      login: "登录",
+      media: "媒体",
+      newPage: "新建页面",
+      newPost: "新建文章",
+      newUser: "新建用户",
+      overview: "概览",
+      categories: "分类",
+      pages: "页面",
+      posts: "文章",
+      settings: "设置",
+      tags: "标签",
+      setup: "初始化",
+      users: "用户",
+    },
+  },
+  nav: {
+    loading: "正在加载…",
+    loadingAdmin: "正在加载后台…",
+    categories: "分类",
+    logout: "退出",
+    media: "媒体",
+    overview: "概览",
+    pages: "页面",
+    posts: "文章",
+    settings: "设置",
+    tags: "标签",
+    users: "用户",
+    viewSite: "查看站点",
+  },
+  locale: { en: "English", label: "显示语言", zhCN: "中文" },
+  common: {
+    backOverview: "返回概览",
+    cancel: "取消",
+    confirmDelete: "确定删除？",
+    create: "创建",
+    createNamed: "新建{name}",
+    date: "日期",
+    delete: "删除",
+    editNamed: "编辑{name}",
+    emptyNamed: "还没有{name}。",
+    errorFallback: "请稍后重试。",
+    errorTitle: "后台出错了",
+    notFound: "没有找到",
+    retry: "重试",
+    save: "保存",
+    saved: "已保存。",
+    status: "状态",
+    submitting: "正在提交…",
+    title: "标题",
+    untitled: "（无标题）",
+    view: "查看",
+  },
+  content: {
+    addMedia: "添加媒体",
+    alt: "替代文本",
+    body: "正文",
+    bold: "加粗",
+    draft: "草稿",
+    editorError: "编辑器出错了，请刷新页面。",
+    excerpt: "摘要",
+    heading: "标题",
+    image: "图片",
+    insert: "插入",
+    insertImage: "插入图片",
+    italic: "斜体",
+    link: "链接",
+    linkInvalid: "链接需要以 /、http://、https:// 或 mailto: 开头。",
+    linkUrl: "链接地址",
+    list: "列表",
+    noMedia: "媒体库还没有图片。",
+    noMediaResults: "没有匹配的媒体。",
+    numbered: "编号",
+    page: "页面",
+    post: "文章",
+    preview: "预览",
+    publish: "已发布",
+    publishBox: "发布",
+    readMore: "插入更多标签",
+    remove: "移除",
+    searchMedia: "搜索媒体",
+    permalink: "公开地址",
+    slug: "别名",
+    slugHint: "留空时根据标题生成。可使用中文、英文、数字、下划线和连字符。",
+    startWriting: "开始写正文",
+    subheading: "小标题",
+    toolbarToggle: "显示/隐藏工具栏",
+  },
+  users: {
+    administrator: "管理员",
+    confirmPassword: "确认密码",
+    displayName: "显示名",
+    editor: "编辑",
+    email: "邮箱",
+    login: "登录名",
+    newPassword: "新密码",
+    password: "密码",
+    passwordOptional: "密码留空则保持不变。",
+    role: "角色",
+    unset: "未设置",
+  },
+  media: {
+    empty: "还没有媒体。",
+    hint: "支持 JPEG、PNG、GIF 和 WebP，最大 5 MB。",
+    image: "图片",
+    upload: "上传",
+    uploaded: "已上传。",
+  },
+  settings: {
+    choose: "选择",
+    dateFormat: "日期格式",
+    description: "站点描述",
+    iconHint: "显示在浏览器标签上，建议使用正方形图片。",
+    logoHint: "显示在前台页眉。未设置时显示站点名称。",
+    name: "站点名称",
+    perPage: "每页文章数",
+    preview: "预览",
+    remove: "移除",
+    siteIcon: "站点图标",
+    siteLogo: "站点 Logo",
+    timeFormat: "时间格式",
+    timezone: "时区",
+  },
+  terms: {
+    addCategory: "添加新分类",
+    addTag: "添加新标签",
+    category: "分类",
+    categoryHint: "不选分类时归入默认分类。",
+    count: "数量",
+    defaultCategory: "默认",
+    description: "描述",
+    descriptionHint: "描述默认不在页面上显示。",
+    edit: "编辑",
+    emptyTags: "还没有标签。",
+    name: "名称",
+    newTag: "新标签",
+    none: "无",
+    parent: "父级",
+    slug: "别名",
+    slugHint: "留空时根据名称生成。只能包含文字、数字、下划线和连字符。",
+    tag: "标签",
+    tagHint: "多个标签用中文或英文逗号分隔。",
+  },
+  rest: { invalidId: "文章 ID 无效。", unauthorized: "需要登录。" },
+  login: { password: "密码", submit: "登录", title: "登录", username: "登录名" },
+  setup: {
+    confirm: "确认密码",
+    displayName: "显示名",
+    email: "邮箱",
+    intro: "这是站点的第一位用户。",
+    password: "密码",
+    submit: "创建并进入",
+    title: "创建管理员",
+    username: "登录名",
+  },
+  errors: {
+    "auth.invalid": "登录名或密码不正确。",
+    "auth.required": "请输入登录名和密码。",
+    "auth.secret": "生产环境必须设置 AUTH_SECRET。",
+    "content.body": "正文不能超过 100000 个字符。",
+    "content.excerpt": "摘要不能超过 500 个字符。",
+    "content.missing": "内容不存在。",
+    "content.slug": "别名只能包含文字、数字、下划线和连字符。",
+    "content.slugReserved": "这个别名不可用。",
+    "content.slugTaken": "别名已被使用。",
+    "content.slugUnique": "无法生成唯一别名。",
+    "content.status": "请选择状态。",
+    "content.title": "标题需要 1 到 200 个字符。",
+    "term.default": "不能删除默认分类。",
+    "term.description": "描述不能超过 10000 个字符。",
+    "term.missing": "分类或标签不存在。",
+    "term.name": "名称需要 1 到 200 个字符。",
+    "term.parent": "父级分类无效。",
+    "term.slug": "别名无效或已被使用。",
+    "media.missing": "媒体不存在。",
+    "media.path": "媒体路径无效。",
+    "media.required": "请选择图片。",
+    "media.size": "图片不能超过 5 MB。",
+    "media.type": "只支持 JPEG、PNG、GIF 和 WebP。",
+    "settings.dateFormat": "日期格式无效。",
+    "settings.description": "站点描述不能超过 500 个字符。",
+    "settings.media": "请从媒体库选择一张图片。",
+    "settings.name": "站点名称需要 1 到 200 个字符。",
+    "settings.perPage": "每页文章数必须是 1 到 100 的整数。",
+    "settings.timeFormat": "时间格式无效。",
+    "settings.timezone": "时区无效。",
+    "setup.done": "已经完成初始化。",
+    "user.displayName": "显示名需要 1 到 250 个字符。",
+    "user.email": "请填写有效的邮箱。",
+    "user.emailTaken": "邮箱已被使用。",
+    "user.lastAdmin": "至少保留一位管理员。",
+    "user.login": "登录名需要 3 到 60 位，只能包含字母、数字、点、下划线和连字符。",
+    "user.loginTaken": "登录名已被使用。",
+    "user.missing": "用户不存在。",
+    "user.password": "密码需要 8 到 200 位。",
+    "user.passwordMismatch": "两次输入的密码不一致。",
+    "user.passwordRequired": "请设置密码。",
+    "user.role": "请选择角色。",
+    "user.selfDelete": "不能删除当前登录用户。",
+  },
+};
+
+const en: Messages = {
+  meta: {
+    admin: "Admin",
+    pages: {
+      editPage: "Edit page",
+      editPost: "Edit post",
+      editUser: "Edit user",
+      login: "Log in",
+      media: "Media",
+      newPage: "New page",
+      newPost: "New post",
+      newUser: "New user",
+      overview: "Overview",
+      categories: "Categories",
+      pages: "Pages",
+      posts: "Posts",
+      settings: "Settings",
+      tags: "Tags",
+      setup: "Setup",
+      users: "Users",
+    },
+  },
+  nav: {
+    loading: "Loading…",
+    loadingAdmin: "Loading admin…",
+    categories: "Categories",
+    logout: "Log out",
+    media: "Media",
+    overview: "Overview",
+    pages: "Pages",
+    posts: "Posts",
+    settings: "Settings",
+    tags: "Tags",
+    users: "Users",
+    viewSite: "View site",
+  },
+  locale: { en: "English", label: "Display language", zhCN: "中文" },
+  common: {
+    backOverview: "Back to overview",
+    cancel: "Cancel",
+    confirmDelete: "Delete this item?",
+    create: "Create",
+    createNamed: "New {name}",
+    date: "Date",
+    delete: "Delete",
+    editNamed: "Edit {name}",
+    emptyNamed: "No {name} yet.",
+    errorFallback: "Please try again.",
+    errorTitle: "Something went wrong",
+    notFound: "Not found",
+    retry: "Try again",
+    save: "Save",
+    saved: "Saved.",
+    status: "Status",
+    submitting: "Submitting…",
+    title: "Title",
+    untitled: "(Untitled)",
+    view: "View",
+  },
+  content: {
+    addMedia: "Add Media",
+    alt: "Alt text",
+    body: "Content",
+    bold: "Bold",
+    draft: "Draft",
+    editorError: "The editor failed. Refresh the page.",
+    excerpt: "Excerpt",
+    heading: "Heading",
+    image: "Image",
+    insert: "Insert",
+    insertImage: "Insert image",
+    italic: "Italic",
+    link: "Link",
+    linkInvalid: "Links must start with /, http://, https://, or mailto:.",
+    linkUrl: "Link URL",
+    list: "List",
+    noMedia: "The media library has no images.",
+    noMediaResults: "No matching media.",
+    numbered: "Numbered",
+    page: "page",
+    post: "post",
+    preview: "Preview",
+    publish: "Published",
+    publishBox: "Publish",
+    readMore: "Insert Read More tag",
+    remove: "Remove",
+    searchMedia: "Search media",
+    permalink: "Permalink",
+    slug: "Slug",
+    slugHint: "Leave this blank to generate it from the title. Chinese letters are allowed.",
+    startWriting: "Start writing",
+    subheading: "Subheading",
+    toolbarToggle: "Toolbar Toggle",
+  },
+  users: {
+    administrator: "Administrator",
+    confirmPassword: "Confirm password",
+    displayName: "Display name",
+    editor: "Editor",
+    email: "Email",
+    login: "Username",
+    newPassword: "New password",
+    password: "Password",
+    passwordOptional: "Leave the password blank to keep it.",
+    role: "Role",
+    unset: "Not set",
+  },
+  media: {
+    empty: "No media yet.",
+    hint: "JPEG, PNG, GIF, and WebP. Maximum 5 MB.",
+    image: "Image",
+    upload: "Upload",
+    uploaded: "Uploaded.",
+  },
+  settings: {
+    choose: "Choose",
+    dateFormat: "Date format",
+    description: "Tagline",
+    iconHint: "Shown on the browser tab. A square image works best.",
+    logoHint: "Shown in the site header. The site title is used when this is empty.",
+    name: "Site title",
+    perPage: "Posts per page",
+    preview: "Preview",
+    remove: "Remove",
+    siteIcon: "Site icon",
+    siteLogo: "Logo",
+    timeFormat: "Time format",
+    timezone: "Timezone",
+  },
+  terms: {
+    addCategory: "Add new category",
+    addTag: "Add new tag",
+    category: "category",
+    categoryHint: "If none are checked, the default category is used.",
+    count: "Count",
+    defaultCategory: "Default",
+    description: "Description",
+    descriptionHint: "The description is not shown on the site by default.",
+    edit: "Edit",
+    emptyTags: "No tags yet.",
+    name: "Name",
+    newTag: "New tag",
+    none: "None",
+    parent: "Parent",
+    slug: "Slug",
+    slugHint:
+      "Leave this blank to generate it from the name. Use letters, numbers, underscores, and hyphens.",
+    tag: "tag",
+    tagHint: "Separate tags with commas.",
+  },
+  rest: { invalidId: "Invalid post ID.", unauthorized: "You are not currently logged in." },
+  login: { password: "Password", submit: "Log in", title: "Log in", username: "Username" },
+  setup: {
+    confirm: "Confirm password",
+    displayName: "Display name",
+    email: "Email",
+    intro: "This is the first user on the site.",
+    password: "Password",
+    submit: "Create and continue",
+    title: "Create administrator",
+    username: "Username",
+  },
+  errors: {
+    "auth.invalid": "The username or password is incorrect.",
+    "auth.required": "Enter a username and password.",
+    "auth.secret": "AUTH_SECRET is required in production.",
+    "content.body": "Content must be 100000 characters or fewer.",
+    "content.excerpt": "The excerpt must be 500 characters or fewer.",
+    "content.missing": "That content does not exist.",
+    "content.slug": "Slugs can only contain letters, numbers, underscores, and hyphens.",
+    "content.slugReserved": "This slug is not available.",
+    "content.slugTaken": "This slug is already in use.",
+    "content.slugUnique": "Could not generate a unique slug.",
+    "content.status": "Choose a status.",
+    "content.title": "The title must be 1 to 200 characters.",
+    "term.default": "The default category cannot be deleted.",
+    "term.description": "The description must be 10000 characters or fewer.",
+    "term.missing": "That category or tag does not exist.",
+    "term.name": "The name must be 1 to 200 characters.",
+    "term.parent": "That parent category is not valid.",
+    "term.slug": "That slug is invalid or already in use.",
+    "media.missing": "That media item does not exist.",
+    "media.path": "The media path is invalid.",
+    "media.required": "Choose an image.",
+    "media.size": "Images must be 5 MB or smaller.",
+    "media.type": "Only JPEG, PNG, GIF, and WebP are supported.",
+    "settings.dateFormat": "The date format is invalid.",
+    "settings.description": "The tagline must be 500 characters or fewer.",
+    "settings.media": "Choose an image from the media library.",
+    "settings.name": "The site title must be 1 to 200 characters.",
+    "settings.perPage": "Posts per page must be an integer from 1 to 100.",
+    "settings.timeFormat": "The time format is invalid.",
+    "settings.timezone": "The timezone is invalid.",
+    "setup.done": "Setup is already complete.",
+    "user.displayName": "The display name must be 1 to 250 characters.",
+    "user.email": "Enter a valid email address.",
+    "user.emailTaken": "That email is already in use.",
+    "user.lastAdmin": "At least one administrator is required.",
+    "user.login":
+      "Usernames must be 3 to 60 characters and contain only letters, numbers, dots, underscores, and hyphens.",
+    "user.loginTaken": "That username is already in use.",
+    "user.missing": "That user does not exist.",
+    "user.password": "Passwords must be 8 to 200 characters.",
+    "user.passwordMismatch": "The passwords do not match.",
+    "user.passwordRequired": "Set a password.",
+    "user.role": "Choose a role.",
+    "user.selfDelete": "You cannot delete the user you are logged in as.",
+  },
+};

@@ -1,0 +1,27 @@
+---
+description: Server/Client 组件与 Cache Components 数据获取
+globs: "**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# 组件与数据
+
+默认写 Server Component。只有状态、事件、`useEffect` 或浏览器 API 才在文件顶部加 `'use client'`。密钥和数据库访问留在服务端。
+
+`cacheComponents` 已开启。可缓存的异步函数或组件使用 `'use cache'`，并配 `cacheLife`：
+
+```tsx
+import { cacheLife, cacheTag } from "next/cache";
+
+export async function getPosts() {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("posts");
+  return db.query("SELECT * FROM posts");
+}
+```
+
+- 读取 `cookies()`、`headers()` 或未缓存的请求数据时，把该组件放进 `<Suspense>`。
+- 变更后用 `updateTag` 或 `revalidateTag` 按 `cacheTag` 失效，不要把 `unstable_cache` 或 `fetch` 的 `revalidate` 当作默认缓存方式。
+- `use cache` 只缓存渲染结果。文章、选项、用户等对象缓存用 `@/lib/cache`，不要互相替代。
+- 交互按钮放进小型 Client Component，数据获取留在 Server Component，通过 props 传下去。

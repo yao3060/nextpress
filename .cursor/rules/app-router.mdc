@@ -1,0 +1,30 @@
+---
+description: App Router 页面、布局与路由约定
+globs: app/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# App Router
+
+用文件约定建路由：`page.tsx` 是页面，`layout.tsx` 是布局，另有 `loading.tsx`、`error.tsx`、`not-found.tsx`、`route.ts`。文件夹即 URL 段。`(group)` 不出现在 URL 里，`_folder` 不是路由。
+
+页面和布局用全局类型，不要手写 props，也不要 import：
+
+```tsx
+export default async function Page(props: PageProps<"/blog/[slug]">) {
+  const { slug } = await props.params;
+}
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+- 路由字面量不含路由组：`app/(marketing)/blog/[slug]/page.tsx` 的类型是 `PageProps<"/blog/[slug]">`。
+- `params` 和 `searchParams` 是 Promise。Server Component 里 `await`，Client Component 里用 React 的 `use()`。
+- 根布局必须包含 `<html>` 和 `<body>`。站内跳转用 `next/link`，图片用 `next/image`，字体用 `next/font`。
+- 元数据用 `metadata` 或 `generateMetadata`，不要手写 `<head>`。

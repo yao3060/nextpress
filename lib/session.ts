@@ -1,0 +1,118 @@
+import "server-only";
+
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { cache } from "react";
+import { getEnv } from "@/lib/env";
+import { AppError } from "./app-error";
+import { hashPassword, verifyPassword } from "./password";
+import type { Locale } from "./i18n/locale";
+import { findUserByLogin, getUser, getUserLocale, type PublicUser, type UserRole } from "./users";
+
+export const SESSION_COOKIE = "nextpress_session";
+const MAX_AGE = 60 * 60 * 24 * 14;
+
+export type SessionUser = PublicUser & { role: UserRole; locale: Locale };
+
+export const getSession = cache(async (): Promise<SessionUser | null> => {
+  await connection();
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const payload = verify(token, Date.now());
+  if (!payload) return null;
+  const found = await getUser(payload.id);
+  if (!found?.role) return null;
+  return { ...found, role: found.role, locale: await getUserLocale(found.id) };
+});
+
+export async function login(loginName: string, password: string): Promise<SessionUser> {
+  const name = loginName.trim();
+  if (!name || !password) throw new AppError("auth.required");
+  const user = await findUserByLogin(name);
+  if (!user?.role) {
+    await hashPassword(password);
+    throw new AppError("auth.invalid");
+  }
+  const matches = await verifyPassword(password, user.passwordHash);
+  if (!matches) throw new AppError("auth.invalid");
+  await startSession(user.id);
+  return {
+    id: user.id,
+    login: user.login,
+    email: user.email,
+    displayName: user.displayName,
+    role: user.role,
+    registered: user.registered,
+    locale: await getUserLocale(user.id),
+  };
+}
+
+export async function startSession(userId: number) {
+  await connection();
+  const exp = Date.now() + MAX_AGE * 1000;
+  const body = Buffer.from(JSON.stringify({ id: userId, exp })).toString("base64url");
+  const token = `${body}.${sign(body)}`;
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: getEnv().nodeEnv === "production",
+    path: "/",
+    maxAge: MAX_AGE,
+  });
+}
+
+export async function logout() {
+  (await cookies()).delete(SESSION_COOKIE);
+}
+
+export async function requireUser() {
+  const user = await getSession();
+  if (!user) redirect("/admin/login");
+  return user;
+}
+
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.role !== "administrator") redirect("/admin");
+  return user;
+}
+
+function sign(body: string) {
+  return createHmac("sha256", authSecret()).update(body).digest("base64url");
+}
+
+function verify(token: string, now: number) {
+  const dot = token.lastIndexOf(".");
+  if (dot <= 0) return null;
+  const body = token.slice(0, dot);
+  const signature = token.slice(dot + 1);
+  const expected = sign(body);
+  const actualBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expected);
+  if (actualBuf.length !== expectedBuf.length || !timingSafeEqual(actualBuf, expectedBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as {
+      id?: unknown;
+      exp?: unknown;
+    };
+    if (typeof parsed.id !== "number" || !Number.isInteger(parsed.id) || parsed.id <= 0)
+      return null;
+    if (typeof parsed.exp !== "number" || parsed.exp < now) return null;
+    return { id: parsed.id };
+  } catch {
+    return null;
+  }
+}
+
+function authSecret() {
+  const configured = process.env.AUTH_SECRET?.trim();
+  if (configured) return configured;
+  if (getEnv().nodeEnv === "production") {
+    throw new AppError("auth.secret");
+  }
+  return "nextpress-dev-auth-secret";
+}

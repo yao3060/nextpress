@@ -1,0 +1,22 @@
+---
+description: Tailwind CSS 4 样式约定
+globs: "**/*.{css,tsx}"
+alwaysApply: false
+---
+
+# Tailwind CSS 4
+
+样式用 Tailwind 工具类。入口是 `app/globals.css` 里的 `@import "tailwindcss"`，设计令牌写在 `@theme`。
+
+```css
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --font-sans: var(--font-geist-sans);
+}
+```
+
+- 不要新增 `tailwind.config.js`。颜色、字体、间距扩展放在 `@theme`。
+- 全局样式只放在 `app/globals.css`。组件局部覆盖用 CSS Modules（`*.module.css`）。
+- 开发用 Turbopack，CSS 已由 `@tailwindcss/turbopack` 处理。不要为了 Tailwind 再加 PostCSS 配置。

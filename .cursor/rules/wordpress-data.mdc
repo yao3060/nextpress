@@ -1,0 +1,24 @@
+---
+description: WordPress 表结构、SQLite/Postgres 与 Redis/LRU 缓存
+alwaysApply: true
+---
+
+# 数据与缓存
+
+应用按 WordPress 单站点核心表建模，表名来自 `getDb().tables`，默认前缀 `wp_`。不要自建另一套 posts/users 表，也不要加多站点表。
+
+```ts
+import { getDb, type WpPost } from "@/lib/db";
+
+const db = await getDb();
+const posts = await db.query<WpPost>(
+  `SELECT "ID", post_title FROM ${db.tables.posts} WHERE post_status = ? AND post_type = ?`,
+  ["publish", "post"],
+);
+```
+
+- 业务代码只从 `@/lib/db` 和 `@/lib/cache` 导入。SQL 使用 `?` 占位符。`ID`、`comment_ID`、`comment_post_ID` 必须加双引号。
+- 开发默认 `file:./data/nextpress.sqlite`。生产 `DATABASE_URL` 必须是 `postgres://` 或 `postgresql://`（Neon 用带 `-pooler` 的连接串）。
+- 初始表由 `lib/db/wordpress-schema.ts` 生成。已迁移的库不会自动改表；后续变更在 `lib/db/migrate.ts` 增加迁移。开发服务器会自动迁移，生产执行 `npm run db:migrate`。
+- 对象缓存优先 Redis。`REDIS_URL` 为空或连不上时使用 LRU，调用方不需要分支。值必须能 `JSON.stringify`。
+- 日期列是文本，保留 WordPress 的 `0000-00-00 00:00:00`。不要改成各数据库自己的 timestamp。
