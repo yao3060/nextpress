@@ -9,7 +9,7 @@ import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { I18nProvider } from "./i18n";
 import { LogoutButton } from "./logout-button";
-import { NavLink, PostsMenu } from "./nav-link";
+import { AppearanceMenu, NavLink, PostsMenu } from "./nav-link";
 
 export function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -67,6 +67,9 @@ async function PanelShell({ children }: { children: React.ReactNode }) {
             <NavLink href="/admin/media" icon="media">
               {messages.nav.media}
             </NavLink>
+            {admin ? (
+              <AppearanceMenu appearance={messages.nav.appearance} menus={messages.nav.menus} />
+            ) : null}
             {admin ? (
               <NavLink href="/admin/users" icon="users">
                 {messages.nav.users}

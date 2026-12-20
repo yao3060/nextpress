@@ -75,7 +75,30 @@ export function PostsMenu({
   );
 }
 
-type MenuIconName = "dashboard" | "posts" | "pages" | "media" | "users" | "settings";
+export function AppearanceMenu({ appearance, menus }: { appearance: string; menus: string }) {
+  const pathname = usePathname();
+  const section = pathname.startsWith("/admin/appearance");
+  return (
+    <div className="group/appearance relative">
+      <NavLink href="/admin/appearance/menus" active={section} icon="appearance">
+        {appearance}
+      </NavLink>
+      <div
+        className={
+          section
+            ? "bg-wp-submenu py-1"
+            : "absolute top-0 left-full z-40 hidden w-40 bg-wp-submenu py-1 shadow-[0_3px_5px_rgba(0,0,0,0.2)] group-hover/appearance:block group-focus-within/appearance:block"
+        }
+      >
+        <NavLink href="/admin/appearance/menus" nested>
+          {menus}
+        </NavLink>
+      </div>
+    </div>
+  );
+}
+
+type MenuIconName = "appearance" | "dashboard" | "posts" | "pages" | "media" | "users" | "settings";
 
 function MenuIcon({ name }: { name: MenuIconName }) {
   return (
@@ -86,6 +109,7 @@ function MenuIcon({ name }: { name: MenuIconName }) {
 }
 
 const icons: Record<MenuIconName, string> = {
+  appearance: "M10 2 3 7h14l-7-5zm-6 7v8h4v-5h4v5h4V9H4zm6 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z",
   dashboard: "M3 3h6v6H3V3zm8 0h6v6h-6V3zM3 11h6v6H3v-6zm8 2h6v4h-6v-4z",
   posts: "M4 3h9l3 3v11H4V3zm8 1.5V7h2.5L12 4.5zM6 9h8v1.4H6V9zm0 3h8v1.4H6V12z",
   pages: "M5 2h7l3 3v13H5V2zm6 1.2V6h2.8L11 3.2zM7 9h6v1.3H7V9zm0 3h6v1.3H7V12z",

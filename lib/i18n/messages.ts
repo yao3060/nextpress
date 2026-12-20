@@ -19,6 +19,15 @@ export const ERROR_CODES = [
   "media.required",
   "media.size",
   "media.type",
+  "menu.item",
+  "menu.itemMissing",
+  "menu.missing",
+  "menu.name",
+  "menu.objectMissing",
+  "menu.parent",
+  "menu.slug",
+  "menu.type",
+  "menu.url",
   "settings.dateFormat",
   "settings.description",
   "settings.media",
@@ -64,6 +73,7 @@ export type Messages = {
       editUser: string;
       login: string;
       media: string;
+      menus: string;
       newPage: string;
       newPost: string;
       newUser: string;
@@ -80,9 +90,11 @@ export type Messages = {
   nav: {
     loading: string;
     loadingAdmin: string;
+    appearance: string;
     categories: string;
     logout: string;
     media: string;
+    menus: string;
     overview: string;
     pages: string;
     posts: string;
@@ -192,6 +204,42 @@ export type Messages = {
     unset: string;
   };
   media: { empty: string; hint: string; image: string; upload: string; uploaded: string };
+  menus: {
+    actions: string;
+    addItem: string;
+    addSelected: string;
+    addMenu: string;
+    category: string;
+    chooseMenu: string;
+    custom: string;
+    customUrl: string;
+    dragHint: string;
+    editTab: string;
+    empty: string;
+    items: string;
+    location: string;
+    locationHint: string;
+    locationName: string;
+    locationsTab: string;
+    menuName: string;
+    menuStructure: string;
+    menus: string;
+    moveDown: string;
+    moveToRoot: string;
+    moveUp: string;
+    newTab: string;
+    noMenus: string;
+    object: string;
+    page: string;
+    parent: string;
+    post: string;
+    primary: string;
+    sameTab: string;
+    selectMenu: string;
+    target: string;
+    title: string;
+    type: string;
+  };
   settings: {
     choose: string;
     dateFormat: string;
@@ -263,6 +311,7 @@ export const zhCN: Messages = {
       editUser: "编辑用户",
       login: "登录",
       media: "媒体",
+      menus: "菜单",
       newPage: "新建页面",
       newPost: "新建文章",
       newUser: "新建用户",
@@ -279,9 +328,11 @@ export const zhCN: Messages = {
   nav: {
     loading: "正在加载…",
     loadingAdmin: "正在加载后台…",
+    appearance: "外观",
     categories: "分类",
     logout: "退出",
     media: "媒体",
+    menus: "菜单",
     overview: "概览",
     pages: "页面",
     posts: "文章",
@@ -397,6 +448,42 @@ export const zhCN: Messages = {
     upload: "上传",
     uploaded: "已上传。",
   },
+  menus: {
+    actions: "操作",
+    addItem: "添加菜单项",
+    addMenu: "新建菜单",
+    addSelected: "添加到菜单",
+    category: "分类",
+    chooseMenu: "选择菜单",
+    custom: "自定义链接",
+    customUrl: "自定义链接地址",
+    dragHint: "拖动菜单项可调整顺序；拖到另一项中间可设为子菜单。",
+    editTab: "编辑菜单",
+    empty: "这个菜单还没有菜单项。",
+    items: "菜单项",
+    location: "菜单位置",
+    locationHint: "前台顶栏显示此处选择的菜单。",
+    locationName: "位置",
+    locationsTab: "管理位置",
+    menuName: "菜单名称",
+    menuStructure: "菜单结构",
+    menus: "菜单",
+    moveDown: "下移",
+    moveToRoot: "拖到此处移到顶层",
+    moveUp: "上移",
+    newTab: "新窗口打开",
+    noMenus: "还没有菜单。",
+    object: "链接对象",
+    page: "页面",
+    parent: "父菜单项",
+    post: "文章",
+    primary: "顶栏",
+    sameTab: "当前窗口",
+    selectMenu: "选择一个菜单",
+    target: "打开方式",
+    title: "导航文字",
+    type: "菜单项类型",
+  },
   settings: {
     choose: "选择",
     dateFormat: "日期格式",
@@ -469,6 +556,15 @@ export const zhCN: Messages = {
     "media.required": "请选择图片。",
     "media.size": "图片不能超过 5 MB。",
     "media.type": "只支持 JPEG、PNG、GIF 和 WebP。",
+    "menu.item": "菜单项标题无效。",
+    "menu.itemMissing": "菜单项不存在。",
+    "menu.missing": "菜单不存在。",
+    "menu.name": "菜单名称需要 1 到 200 个字符。",
+    "menu.objectMissing": "所链接的对象不存在或未发布。",
+    "menu.parent": "菜单父级无效。",
+    "menu.slug": "菜单别名无效或已被使用。",
+    "menu.type": "菜单项类型无效。",
+    "menu.url": "自定义链接地址不能为空。",
     "settings.dateFormat": "日期格式无效。",
     "settings.description": "站点描述不能超过 500 个字符。",
     "settings.media": "请从媒体库选择一张图片。",
@@ -501,6 +597,7 @@ const en: Messages = {
       editUser: "Edit user",
       login: "Log in",
       media: "Media",
+      menus: "Menus",
       newPage: "New page",
       newPost: "New post",
       newUser: "New user",
@@ -517,9 +614,11 @@ const en: Messages = {
   nav: {
     loading: "Loading…",
     loadingAdmin: "Loading admin…",
+    appearance: "Appearance",
     categories: "Categories",
     logout: "Log out",
     media: "Media",
+    menus: "Menus",
     overview: "Overview",
     pages: "Pages",
     posts: "Posts",
@@ -635,6 +734,42 @@ const en: Messages = {
     upload: "Upload",
     uploaded: "Uploaded.",
   },
+  menus: {
+    actions: "Actions",
+    addItem: "Add menu item",
+    addMenu: "New menu",
+    addSelected: "Add to menu",
+    category: "Category",
+    chooseMenu: "Select menu",
+    custom: "Custom link",
+    customUrl: "Custom link URL",
+    dragHint: "Drag items to reorder; drop in the middle of another item to make it a child.",
+    editTab: "Edit Menus",
+    empty: "This menu has no items yet.",
+    items: "Menu items",
+    location: "Menu location",
+    locationHint: "The menu selected here appears in the site header.",
+    locationName: "Location",
+    locationsTab: "Manage Locations",
+    menuName: "Menu name",
+    menuStructure: "Menu structure",
+    menus: "Menus",
+    moveDown: "Move down",
+    moveToRoot: "Drop here to move to top level",
+    moveUp: "Move up",
+    newTab: "Open in new tab",
+    noMenus: "No menus yet.",
+    object: "Linked object",
+    page: "Page",
+    parent: "Parent menu item",
+    post: "Post",
+    primary: "Primary",
+    sameTab: "Same tab",
+    selectMenu: "Select a menu",
+    target: "Target",
+    title: "Navigation label",
+    type: "Item type",
+  },
   settings: {
     choose: "Choose",
     dateFormat: "Date format",
@@ -708,6 +843,15 @@ const en: Messages = {
     "media.required": "Choose an image.",
     "media.size": "Images must be 5 MB or smaller.",
     "media.type": "Only JPEG, PNG, GIF, and WebP are supported.",
+    "menu.item": "The navigation label is invalid.",
+    "menu.itemMissing": "That menu item does not exist.",
+    "menu.missing": "That menu does not exist.",
+    "menu.name": "The menu name must be 1 to 200 characters.",
+    "menu.objectMissing": "The linked object does not exist or is not published.",
+    "menu.parent": "The parent menu item is invalid.",
+    "menu.slug": "That menu slug is invalid or already in use.",
+    "menu.type": "The menu item type is invalid.",
+    "menu.url": "Custom link URL cannot be empty.",
     "settings.dateFormat": "The date format is invalid.",
     "settings.description": "The tagline must be 500 characters or fewer.",
     "settings.media": "Choose an image from the media library.",
