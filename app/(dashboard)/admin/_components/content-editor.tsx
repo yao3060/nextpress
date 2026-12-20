@@ -1,11 +1,12 @@
 import { updateContentAction, createContentAction } from "../_actions/content";
-import type { ContentEntry, ContentType } from "@/lib/content";
+import { getFeaturedImageId, type ContentEntry, type ContentType } from "@/lib/content";
 import { getAdminMessages } from "@/lib/i18n/admin";
 import { fill } from "@/lib/i18n/messages";
 import { getEnv } from "@/lib/env";
 import { listMedia } from "@/lib/media";
 import { contentPath, publicContentUrl } from "@/lib/slug";
 import { EditorForm } from "./editor-form";
+import { FeaturedImageField } from "./featured-image-field";
 import { SelectField, TextArea, TextField } from "./fields";
 import { Notice, PageHeader } from "./page-header";
 import { PostTermsFields } from "./post-terms";
@@ -25,6 +26,8 @@ export async function ContentEditor({
   const media = (await listMedia())
     .filter((entry) => entry.url.startsWith("/media/"))
     .map((entry) => ({ id: entry.id, title: entry.title, url: entry.url }));
+  const featuredId = item ? await getFeaturedImageId(item.id) : 0;
+  const featuredUrl = media.find((entry) => entry.id === featuredId)?.url ?? "";
   const noun = type === "post" ? messages.content.post : messages.content.page;
   const action = item
     ? updateContentAction.bind(null, type, item.id)
@@ -53,10 +56,7 @@ export async function ContentEditor({
               {item?.slug ? (
                 <p className={muted}>
                   {messages.content.permalink}：
-                  <a
-                    href={contentPath(item.slug)}
-                    className="text-wp-blue hover:text-wp-blue-dark"
-                  >
+                  <a href={contentPath(item.slug)} className="text-wp-blue hover:text-wp-blue-dark">
                     {publicContentUrl(item.slug, getEnv().siteUrl)}
                   </a>
                 </p>
@@ -81,7 +81,14 @@ export async function ContentEditor({
               ]}
             />
           }
-          extra={type === "post" ? <PostTermsFields postId={item?.id} /> : null}
+          extra={
+            type === "post" ? (
+              <>
+                <FeaturedImageField media={media} initialId={featuredId} initialUrl={featuredUrl} />
+                <PostTermsFields postId={item?.id} />
+              </>
+            ) : null
+          }
           deleteUrl={
             item ? `/api/core/v1/${type === "post" ? "posts" : "pages"}/${item.id}` : undefined
           }

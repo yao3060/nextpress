@@ -2,7 +2,13 @@ import "server-only";
 
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { deleteContent, getContent, type ContentEntry, type ContentType } from "@/lib/content";
+import {
+  deleteContent,
+  getContent,
+  trashContent,
+  type ContentEntry,
+  type ContentType,
+} from "@/lib/content";
 import { getEnv } from "@/lib/env";
 import { contentPath, publicContentUrl } from "@/lib/slug";
 import { getMessages } from "@/lib/i18n/messages";
@@ -24,7 +30,7 @@ export function restSession(user: SessionUser) {
   };
 }
 
-export async function deleteRestItem(type: ContentType, rawId: string) {
+export async function deleteRestItem(type: ContentType, rawId: string, force = false) {
   const session = await getSession();
   const messages = getMessages(session?.locale ?? DEFAULT_LOCALE);
   if (!session) return restError("rest_not_logged_in", messages.rest.unauthorized, 401);
@@ -34,13 +40,18 @@ export async function deleteRestItem(type: ContentType, rawId: string) {
   }
   const existing = await getContent(id, type);
   if (!existing) return restError("rest_post_invalid_id", messages.rest.invalidId, 404);
-  await deleteContent(id, type);
+  if (force) await deleteContent(id, type);
+  else await trashContent(id, type);
   revalidatePath("/");
   revalidatePath(contentPath(existing.slug));
   revalidatePath(type === "post" ? "/admin/posts" : "/admin/pages");
   revalidatePath("/admin/categories");
   revalidatePath("/admin/tags");
-  return NextResponse.json({ deleted: true, previous: restPost(existing) });
+  return NextResponse.json({
+    deleted: true,
+    previous: restPost(existing),
+    status: force ? "deleted" : "trash",
+  });
 }
 
 function restPost(entry: ContentEntry) {

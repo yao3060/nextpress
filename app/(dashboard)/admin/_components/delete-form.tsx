@@ -5,11 +5,13 @@ import { useMessages } from "./i18n";
 export function DeleteForm({
   action,
   label,
+  confirmLabel,
   compact = false,
   className,
 }: {
   action: () => void | Promise<void>;
   label?: string;
+  confirmLabel?: string;
   compact?: boolean;
   className?: string;
 }) {
@@ -20,7 +22,9 @@ export function DeleteForm({
         type="submit"
         className={`${compact ? "ml-3" : ""} text-[13px] text-wp-danger hover:underline`}
         onClick={(event) => {
-          if (!window.confirm(messages.common.confirmDelete)) event.preventDefault();
+          if (!window.confirm(confirmLabel ?? messages.common.confirmDelete)) {
+            event.preventDefault();
+          }
         }}
       >
         {label ?? messages.common.delete}

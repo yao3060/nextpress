@@ -1,0 +1,62 @@
+/* WordPress-style editor CSS, loaded inside the TinyMCE iframe via content_css. */
+body#tinymce {
+  box-sizing: content-box;
+  width: calc(100% - 24px);
+  max-width: 915px;
+  margin: 12px auto;
+  padding: 0;
+  color: #1d2327;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+body#tinymce a {
+  color: #2271b1;
+}
+
+body#tinymce h1,
+body#tinymce h2,
+body#tinymce h3,
+body#tinymce h4,
+body#tinymce h5,
+body#tinymce h6 {
+  margin: 0.6em 0;
+  line-height: 1.3;
+}
+
+body#tinymce p,
+body#tinymce ul,
+body#tinymce ol,
+body#tinymce blockquote,
+body#tinymce pre {
+  margin: 0 0 1em;
+}
+
+body#tinymce img {
+  max-width: 100%;
+  height: auto;
+}
+
+body#tinymce blockquote {
+  margin-left: 0;
+  padding-left: 1em;
+  border-left: 4px solid #c3c4c7;
+}
+
+body#tinymce .alignleft {
+  float: left;
+  margin: 0.5em 1em 0.5em 0;
+}
+
+body#tinymce .alignright {
+  float: right;
+  margin: 0.5em 0 0.5em 1em;
+}
+
+body#tinymce .aligncenter {
+  display: block;
+  margin: 0.5em auto;
+}

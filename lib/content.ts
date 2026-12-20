@@ -14,12 +14,17 @@ import { wpNow } from "./wp-date";
 export type ContentType = "post" | "page";
 export type ContentStatus = "draft" | "publish";
 
+export const CONTENT_FILTERS = ["all", "mine", "publish", "draft", "trash"] as const;
+export type ContentFilter = (typeof CONTENT_FILTERS)[number];
+export type ContentCounts = Record<ContentFilter, number>;
+
 export type ContentSummary = {
   id: number;
   title: string;
   slug: string;
   status: string;
   date: string;
+  authorId: number;
 };
 
 export type ContentEntry = ContentSummary & {
@@ -40,17 +45,92 @@ export type ContentInput = {
 
 const selectEntry = `p."ID" AS id, p.post_title AS title, p.post_name AS slug, p.post_status AS status,
   p.post_date AS date, p.post_content AS content, p.post_excerpt AS excerpt, p.post_type AS type,
+  p.post_author AS authorid,
   COALESCE(NULLIF(u.display_name, ''), u.user_login, '') AS author`;
 
-export async function listContent(type: ContentType) {
+const TRASH_STATUS_META = "_wp_trash_meta_status";
+const THUMBNAIL_META = "_thumbnail_id";
+
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+export function parseContentFilter(value: string | undefined): ContentFilter {
+  return value && (CONTENT_FILTERS as readonly string[]).includes(value)
+    ? (value as ContentFilter)
+    : "all";
+}
+
+export async function listContent(
+  type: ContentType,
+  options: { filter?: ContentFilter; search?: string; authorId?: number } = {},
+) {
   const db = await requestDb();
+  const filter = options.filter ?? "all";
+  const search = options.search?.trim() ?? "";
+  const conditions = ["post_type = ?"];
+  const params: (string | number)[] = [type];
+
+  if (filter === "mine") {
+    conditions.push("post_status <> 'trash'", "post_author = ?");
+    params.push(options.authorId ?? 0);
+  } else if (filter === "publish" || filter === "draft" || filter === "trash") {
+    conditions.push("post_status = ?");
+    params.push(filter);
+  } else {
+    conditions.push("post_status <> 'trash'");
+  }
+
+  if (search) {
+    const term = `%${escapeLike(search)}%`;
+    conditions.push(
+      `(LOWER(post_title) LIKE LOWER(?) ESCAPE '\\'
+        OR LOWER(post_content) LIKE LOWER(?) ESCAPE '\\'
+        OR LOWER(post_excerpt) LIKE LOWER(?) ESCAPE '\\')`,
+    );
+    params.push(term, term, term);
+  }
+
   return db.query<ContentSummary>(
-    `SELECT "ID" AS id, post_title AS title, post_name AS slug, post_status AS status, post_date AS date
+    `SELECT "ID" AS id, post_title AS title, post_name AS slug, post_status AS status,
+            post_date AS date, post_author AS authorid
      FROM ${db.tables.posts}
-     WHERE post_type = ?
+     WHERE ${conditions.join(" AND ")}
      ORDER BY post_modified DESC, "ID" DESC`,
-    [type],
+    params,
   );
+}
+
+export async function countContentViews(
+  type: ContentType,
+  authorId: number,
+): Promise<ContentCounts> {
+  const db = await requestDb();
+  const rows = await db.query<{
+    allcount: number;
+    minecount: number;
+    publishcount: number;
+    draftcount: number;
+    trashcount: number;
+  }>(
+    `SELECT
+       COALESCE(SUM(CASE WHEN post_status <> 'trash' THEN 1 ELSE 0 END), 0) AS allcount,
+       COALESCE(SUM(CASE WHEN post_status <> 'trash' AND post_author = ? THEN 1 ELSE 0 END), 0) AS minecount,
+       COALESCE(SUM(CASE WHEN post_status = 'publish' THEN 1 ELSE 0 END), 0) AS publishcount,
+       COALESCE(SUM(CASE WHEN post_status = 'draft' THEN 1 ELSE 0 END), 0) AS draftcount,
+       COALESCE(SUM(CASE WHEN post_status = 'trash' THEN 1 ELSE 0 END), 0) AS trashcount
+     FROM ${db.tables.posts}
+     WHERE post_type = ?`,
+    [authorId, type],
+  );
+  const row = rows[0];
+  return {
+    all: Number(row?.allcount ?? 0),
+    mine: Number(row?.minecount ?? 0),
+    publish: Number(row?.publishcount ?? 0),
+    draft: Number(row?.draftcount ?? 0),
+    trash: Number(row?.trashcount ?? 0),
+  };
 }
 
 export async function countContent(type: ContentType) {
@@ -73,6 +153,41 @@ export async function getContent(id: number, type: ContentType) {
     [id, type],
   );
   return rows[0] ?? null;
+}
+
+export async function getFeaturedImageId(postId: number) {
+  const db = await requestDb();
+  const rows = await db.query<{ meta_value: string | null }>(
+    `SELECT meta_value FROM ${db.tables.postmeta}
+     WHERE post_id = ? AND meta_key = ? LIMIT 1`,
+    [postId, THUMBNAIL_META],
+  );
+  const id = Number(rows[0]?.meta_value);
+  return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
+export async function setFeaturedImage(postId: number, attachmentId: number | null) {
+  const db = await requestDb();
+  if (attachmentId !== null) {
+    const attachment = await db.query<{ id: number }>(
+      `SELECT "ID" AS id FROM ${db.tables.posts}
+       WHERE "ID" = ? AND post_type = 'attachment' LIMIT 1`,
+      [attachmentId],
+    );
+    if (!attachment.length) throw new AppError("media.missing");
+  }
+  await db.transaction(async (tx) => {
+    await tx.execute(`DELETE FROM ${tx.tables.postmeta} WHERE post_id = ? AND meta_key = ?`, [
+      postId,
+      THUMBNAIL_META,
+    ]);
+    if (attachmentId !== null) {
+      await tx.execute(
+        `INSERT INTO ${tx.tables.postmeta} (post_id, meta_key, meta_value) VALUES (?, ?, ?)`,
+        [postId, THUMBNAIL_META, String(attachmentId)],
+      );
+    }
+  });
 }
 
 export async function listPublishedPosts(limit: number) {
@@ -170,6 +285,58 @@ export async function deleteContent(id: number, type: ContentType) {
     await tx.execute(`DELETE FROM ${tx.tables.posts} WHERE "ID" = ? AND post_type = ?`, [id, type]);
   });
   return { slug: existing.slug };
+}
+
+export async function trashContent(id: number, type: ContentType) {
+  const existing = await getContent(id, type);
+  if (!existing) throw new AppError("content.missing");
+  if (existing.status === "trash") return { slug: existing.slug };
+  const db = await requestDb();
+  const { local, gmt } = await timestamps();
+  await db.transaction(async (tx) => {
+    await tx.execute(`DELETE FROM ${tx.tables.postmeta} WHERE post_id = ? AND meta_key = ?`, [
+      id,
+      TRASH_STATUS_META,
+    ]);
+    await tx.execute(
+      `INSERT INTO ${tx.tables.postmeta} (post_id, meta_key, meta_value) VALUES (?, ?, ?)`,
+      [id, TRASH_STATUS_META, existing.status],
+    );
+    await tx.execute(
+      `UPDATE ${tx.tables.posts}
+       SET post_status = 'trash', post_modified = ?, post_modified_gmt = ?
+       WHERE "ID" = ? AND post_type = ?`,
+      [local, gmt, id, type],
+    );
+  });
+  return { slug: existing.slug };
+}
+
+export async function restoreContent(id: number, type: ContentType) {
+  const existing = await getContent(id, type);
+  if (!existing) throw new AppError("content.missing");
+  const db = await requestDb();
+  const meta = await db.query<{ meta_value: string | null }>(
+    `SELECT meta_value FROM ${db.tables.postmeta}
+     WHERE post_id = ? AND meta_key = ? LIMIT 1`,
+    [id, TRASH_STATUS_META],
+  );
+  const previous = meta[0]?.meta_value;
+  const status = previous === "publish" || previous === "draft" ? previous : "draft";
+  const { local, gmt } = await timestamps();
+  await db.transaction(async (tx) => {
+    await tx.execute(`DELETE FROM ${tx.tables.postmeta} WHERE post_id = ? AND meta_key = ?`, [
+      id,
+      TRASH_STATUS_META,
+    ]);
+    await tx.execute(
+      `UPDATE ${tx.tables.posts}
+       SET post_status = ?, post_modified = ?, post_modified_gmt = ?
+       WHERE "ID" = ? AND post_type = ?`,
+      [status, local, gmt, id, type],
+    );
+  });
+  return { slug: existing.slug, status };
 }
 
 export function parseStatus(value: string): ContentStatus {

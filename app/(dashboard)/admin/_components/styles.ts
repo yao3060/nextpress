@@ -10,6 +10,20 @@ export const titleAction =
 export const inputClass =
   "w-full rounded border border-[#8c8f94] bg-white px-2 py-1 text-sm text-wp-heading outline-none focus:border-wp-blue focus:shadow-[0_0_0_1px_#2271b1]";
 
+export const searchInput =
+  "h-8 w-56 rounded border border-[#8c8f94] bg-white px-2 text-[13px] text-wp-heading outline-none focus:border-wp-blue focus:shadow-[0_0_0_1px_#2271b1]";
+
+export const filterBar =
+  "mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-wp-border pb-2";
+
+export const filterTabs = "flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]";
+
+export const filterTab = "text-wp-blue hover:text-wp-blue-dark";
+
+export const filterTabActive = "font-semibold text-wp-heading";
+
+export const searchForm = "flex flex-wrap items-center gap-2";
+
 export const linkClass = "text-wp-blue hover:text-wp-blue-dark";
 
 export const muted = "text-[13px] text-[#646970]";

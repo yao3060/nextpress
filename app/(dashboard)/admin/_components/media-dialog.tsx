@@ -11,10 +11,16 @@ export function MediaDialog({
   media,
   onClose,
   onInsert,
+  title,
+  insertLabel,
+  showAlt = true,
 }: {
   media: EditorMedia[];
   onClose: () => void;
   onInsert: (item: EditorMedia, alt: string) => void;
+  title?: string;
+  insertLabel?: string;
+  showAlt?: boolean;
 }) {
   const messages = useMessages();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -47,7 +53,7 @@ export function MediaDialog({
     >
       <div className="flex shrink-0 items-center justify-between border-b border-wp-border px-4 py-3">
         <h2 id="media-dialog-title" className="text-base font-semibold">
-          {messages.content.insertImage}
+          {title ?? messages.content.insertImage}
         </h2>
         <button
           type="button"
@@ -108,7 +114,7 @@ export function MediaDialog({
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-wp-border px-4 py-3">
-        {selected ? (
+        {selected && showAlt ? (
           <label className="mr-auto grid min-w-48 flex-1 gap-1 text-xs">
             <span>{messages.content.alt}</span>
             <input
@@ -132,7 +138,7 @@ export function MediaDialog({
             if (selected) onInsert(selected, alt);
           }}
         >
-          {messages.content.insert}
+          {insertLabel ?? messages.content.insert}
         </button>
       </div>
     </dialog>

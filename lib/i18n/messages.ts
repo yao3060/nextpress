@@ -95,6 +95,8 @@ export type Messages = {
     backOverview: string;
     cancel: string;
     confirmDelete: string;
+    confirmPermanentDelete: string;
+    confirmTrash: string;
     create: string;
     createNamed: string;
     date: string;
@@ -103,6 +105,7 @@ export type Messages = {
     emptyNamed: string;
     errorFallback: string;
     errorTitle: string;
+    noResultsNamed: string;
     notFound: string;
     retry: string;
     save: string;
@@ -118,9 +121,13 @@ export type Messages = {
     alt: string;
     body: string;
     bold: string;
+    deletePermanently: string;
+    deleted: string;
     draft: string;
     editorError: string;
     excerpt: string;
+    featuredImage: string;
+    future: string;
     heading: string;
     image: string;
     insert: string;
@@ -130,23 +137,43 @@ export type Messages = {
     linkInvalid: string;
     linkUrl: string;
     list: string;
+    noFeaturedImage: string;
     noMedia: string;
     noMediaResults: string;
     numbered: string;
     page: string;
+    pending: string;
+    permalink: string;
     post: string;
     preview: string;
+    private: string;
     publish: string;
     publishBox: string;
     readMore: string;
     remove: string;
+    removeFeaturedImage: string;
+    replaceFeaturedImage: string;
+    restore: string;
+    restored: string;
     searchMedia: string;
-    permalink: string;
+    setFeaturedImage: string;
     slug: string;
     slugHint: string;
     startWriting: string;
     subheading: string;
     toolbarToggle: string;
+    trash: string;
+    trashAction: string;
+    trashed: string;
+  };
+  filters: {
+    all: string;
+    draft: string;
+    mine: string;
+    published: string;
+    searchButton: string;
+    searchPlaceholder: string;
+    trash: string;
   };
   users: {
     administrator: string;
@@ -265,6 +292,8 @@ export const zhCN: Messages = {
     backOverview: "返回概览",
     cancel: "取消",
     confirmDelete: "确定删除？",
+    confirmPermanentDelete: "确定永久删除？此操作不可撤销。",
+    confirmTrash: "确定移入回收站？",
     create: "创建",
     createNamed: "新建{name}",
     date: "日期",
@@ -273,6 +302,7 @@ export const zhCN: Messages = {
     emptyNamed: "还没有{name}。",
     errorFallback: "请稍后重试。",
     errorTitle: "后台出错了",
+    noResultsNamed: "没有找到匹配的{name}。",
     notFound: "没有找到",
     retry: "重试",
     save: "保存",
@@ -288,9 +318,13 @@ export const zhCN: Messages = {
     alt: "替代文本",
     body: "正文",
     bold: "加粗",
+    deletePermanently: "永久删除",
+    deleted: "已永久删除{name}。",
     draft: "草稿",
     editorError: "编辑器出错了，请刷新页面。",
     excerpt: "摘要",
+    featuredImage: "特色图片",
+    future: "定时",
     heading: "标题",
     image: "图片",
     insert: "插入",
@@ -300,23 +334,43 @@ export const zhCN: Messages = {
     linkInvalid: "链接需要以 /、http://、https:// 或 mailto: 开头。",
     linkUrl: "链接地址",
     list: "列表",
+    noFeaturedImage: "尚未设置特色图片。",
     noMedia: "媒体库还没有图片。",
     noMediaResults: "没有匹配的媒体。",
     numbered: "编号",
     page: "页面",
+    pending: "待审核",
+    permalink: "公开地址",
     post: "文章",
     preview: "预览",
+    private: "私密",
     publish: "已发布",
     publishBox: "发布",
     readMore: "插入更多标签",
     remove: "移除",
+    removeFeaturedImage: "移除特色图片",
+    replaceFeaturedImage: "更换特色图片",
+    restore: "恢复",
+    restored: "已恢复{name}。",
     searchMedia: "搜索媒体",
-    permalink: "公开地址",
+    setFeaturedImage: "设置特色图片",
     slug: "别名",
     slugHint: "留空时根据标题生成。可使用中文、英文、数字、下划线和连字符。",
     startWriting: "开始写正文",
     subheading: "小标题",
     toolbarToggle: "显示/隐藏工具栏",
+    trash: "回收站",
+    trashAction: "移入回收站",
+    trashed: "已将{name}移入回收站。",
+  },
+  filters: {
+    all: "全部",
+    draft: "草稿",
+    mine: "我的",
+    published: "已发布",
+    searchButton: "搜索{name}",
+    searchPlaceholder: "搜索{name}",
+    trash: "回收站",
   },
   users: {
     administrator: "管理员",
@@ -473,6 +527,8 @@ const en: Messages = {
     backOverview: "Back to overview",
     cancel: "Cancel",
     confirmDelete: "Delete this item?",
+    confirmPermanentDelete: "Delete permanently? This cannot be undone.",
+    confirmTrash: "Move this item to the trash?",
     create: "Create",
     createNamed: "New {name}",
     date: "Date",
@@ -481,6 +537,7 @@ const en: Messages = {
     emptyNamed: "No {name} yet.",
     errorFallback: "Please try again.",
     errorTitle: "Something went wrong",
+    noResultsNamed: "No matching {name} found.",
     notFound: "Not found",
     retry: "Try again",
     save: "Save",
@@ -496,9 +553,13 @@ const en: Messages = {
     alt: "Alt text",
     body: "Content",
     bold: "Bold",
+    deletePermanently: "Delete permanently",
+    deleted: "{name} deleted permanently.",
     draft: "Draft",
     editorError: "The editor failed. Refresh the page.",
     excerpt: "Excerpt",
+    featuredImage: "Featured image",
+    future: "Scheduled",
     heading: "Heading",
     image: "Image",
     insert: "Insert",
@@ -508,23 +569,43 @@ const en: Messages = {
     linkInvalid: "Links must start with /, http://, https://, or mailto:.",
     linkUrl: "Link URL",
     list: "List",
+    noFeaturedImage: "No featured image set.",
     noMedia: "The media library has no images.",
     noMediaResults: "No matching media.",
     numbered: "Numbered",
     page: "page",
+    pending: "Pending review",
+    permalink: "Permalink",
     post: "post",
     preview: "Preview",
+    private: "Private",
     publish: "Published",
     publishBox: "Publish",
     readMore: "Insert Read More tag",
     remove: "Remove",
+    removeFeaturedImage: "Remove featured image",
+    replaceFeaturedImage: "Replace featured image",
+    restore: "Restore",
+    restored: "{name} restored.",
     searchMedia: "Search media",
-    permalink: "Permalink",
+    setFeaturedImage: "Set featured image",
     slug: "Slug",
     slugHint: "Leave this blank to generate it from the title. Chinese letters are allowed.",
     startWriting: "Start writing",
     subheading: "Subheading",
     toolbarToggle: "Toolbar Toggle",
+    trash: "Trash",
+    trashAction: "Move to trash",
+    trashed: "{name} moved to the trash.",
+  },
+  filters: {
+    all: "All",
+    draft: "Drafts",
+    mine: "Mine",
+    published: "Published",
+    searchButton: "Search {name}",
+    searchPlaceholder: "Search {name}",
+    trash: "Trash",
   },
   users: {
     administrator: "Administrator",

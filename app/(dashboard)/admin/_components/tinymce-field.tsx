@@ -45,7 +45,7 @@ export function TinyMceField({
     return {
       base_url: "/tinymce",
       suffix: ".min",
-      height: 420,
+      height: "80vh",
       menubar: false,
       branding: false,
       promotion: false,
@@ -85,8 +85,7 @@ export function TinyMceField({
       ],
       extended_valid_elements:
         "img[src|srcset|sizes|alt|title|class|style|width|height|loading],figure[class|style],figcaption,div[class|style|id],span[class|style],video[src|controls|width|height|poster|class],source[src|type],iframe[src|width|height|class|allow|allowfullscreen|frameborder]",
-      content_style:
-        "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:16px;line-height:1.6;margin:12px}img{max-width:100%;height:auto}.alignleft{float:left;margin:0.5em 1em 0.5em 0}.alignright{float:right;margin:0.5em 0 0.5em 1em}.aligncenter{display:block;margin:0.5em auto}",
+      content_css: "/editor-style.css",
       setup(editor: TinyMCEEditor) {
         ensureToolbarStyle();
         editor.ui.registry.addIcon(

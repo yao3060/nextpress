@@ -5,7 +5,16 @@ import { contentPath } from "@/lib/slug";
 import { redirect } from "next/navigation";
 import { runAction, type ActionState } from "@/lib/action-state";
 import { AppError } from "@/lib/app-error";
-import { createContent, deleteContent, updateContent, type ContentType } from "@/lib/content";
+import {
+  CONTENT_FILTERS,
+  createContent,
+  deleteContent,
+  restoreContent,
+  setFeaturedImage,
+  trashContent,
+  updateContent,
+  type ContentType,
+} from "@/lib/content";
 import { readText } from "@/lib/read-form";
 import { requireUser } from "@/lib/session";
 import { setPostTerms } from "@/lib/terms";
@@ -18,7 +27,10 @@ export async function createContentAction(
   return runAction(async () => {
     const user = await requireUser();
     const created = await createContent(type, readContent(formData, user.id));
-    if (type === "post") await setPostTerms(created.id, readTerms(formData));
+    if (type === "post") {
+      await setPostTerms(created.id, readTerms(formData));
+      await setFeaturedImage(created.id, readFeaturedImage(formData));
+    }
     refreshContent(created.slug);
     redirect(`${base(type)}/${created.id}`);
   });
@@ -33,23 +45,60 @@ export async function updateContentAction(
   return runAction(async () => {
     const user = await requireUser();
     const updated = await updateContent(id, type, readContent(formData, user.id));
-    if (type === "post") await setPostTerms(id, readTerms(formData));
+    if (type === "post") {
+      await setPostTerms(id, readTerms(formData));
+      await setFeaturedImage(id, readFeaturedImage(formData));
+    }
     refreshContent(updated.slug, updated.previousSlug);
     redirect(`${base(type)}/${id}?saved=1`);
   });
 }
 
-export async function deleteContentAction(type: ContentType, id: number) {
-  const list = base(type);
+export async function trashContentAction(type: ContentType, id: number, query: string) {
+  try {
+    await requireUser();
+    const removed = await trashContent(id, type);
+    refreshContent(removed.slug);
+  } catch (error) {
+    if (error instanceof AppError) redirect(listTarget(type, query, { error: error.code }));
+    throw error;
+  }
+  redirect(listTarget(type, query, { notice: "trashed" }));
+}
+
+export async function restoreContentAction(type: ContentType, id: number, query: string) {
+  try {
+    await requireUser();
+    const restored = await restoreContent(id, type);
+    refreshContent(restored.slug);
+  } catch (error) {
+    if (error instanceof AppError) redirect(listTarget(type, query, { error: error.code }));
+    throw error;
+  }
+  redirect(listTarget(type, query, { notice: "restored" }));
+}
+
+export async function deleteContentAction(type: ContentType, id: number, query: string) {
   try {
     await requireUser();
     const removed = await deleteContent(id, type);
     refreshContent(removed.slug);
   } catch (error) {
-    if (error instanceof AppError) redirect(`${list}?error=${encodeURIComponent(error.code)}`);
+    if (error instanceof AppError) redirect(listTarget(type, query, { error: error.code }));
     throw error;
   }
-  redirect(list);
+  redirect(listTarget(type, query, { notice: "deleted" }));
+}
+
+function listTarget(type: ContentType, query: string, patch: Record<string, string>) {
+  const current = new URLSearchParams(query.startsWith("?") ? query.slice(1) : query);
+  const next = new URLSearchParams();
+  const status = current.get("status");
+  if (status && (CONTENT_FILTERS as readonly string[]).includes(status)) next.set("status", status);
+  const search = current.get("s");
+  if (search) next.set("s", search);
+  for (const [key, value] of Object.entries(patch)) next.set(key, value);
+  return `${base(type)}?${next}`;
 }
 
 function readContent(formData: FormData, authorId: number) {
@@ -61,6 +110,11 @@ function readContent(formData: FormData, authorId: number) {
     status: readText(formData, "status"),
     authorId,
   };
+}
+
+function readFeaturedImage(formData: FormData) {
+  const id = Number(readText(formData, "featured_image"));
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 function readTerms(formData: FormData) {

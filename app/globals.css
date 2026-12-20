@@ -1,4 +1,9 @@
-@import "tailwindcss";
+/* Scan only app/ for utilities. Automatic project-wide scanning can hit locked SQLite WAL files on Windows. */
+@import "tailwindcss" source(none);
+@plugin "@tailwindcss/typography";
+@source "../app";
+/* Typography color themes are registered as components; safelist the one used by the article body. */
+@source inline("prose-zinc");
 
 :root {
   --background: #ffffff;
