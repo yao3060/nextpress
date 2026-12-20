@@ -5,6 +5,7 @@ import {
   CONTENT_FILTERS,
   countContentViews,
   listContent,
+  listPagePaths,
   parseContentFilter,
   type ContentFilter,
   type ContentType,
@@ -53,9 +54,10 @@ export async function ContentList({
     getSiteSettings(),
   ]);
   const authorId = session?.id ?? 0;
-  const [items, counts] = await Promise.all([
+  const [items, counts, pagePaths] = await Promise.all([
     listContent(type, { filter, search, authorId }),
     countContentViews(type, authorId),
+    type === "page" ? listPagePaths() : Promise.resolve(new Map<number, string>()),
   ]);
   const terms = type === "post" ? await listTermsByPostIds(items.map((item) => item.id)) : null;
   const noun = type === "post" ? messages.content.post : messages.content.page;
@@ -157,7 +159,10 @@ export async function ContentList({
                 </td>
                 <td className={`${listCell} text-right whitespace-nowrap`}>
                   {item.status === "publish" ? (
-                    <Link href={publicContentPath(item.slug)} className={rowActionClass}>
+                    <Link
+                      href={pagePaths.get(item.id) ?? publicContentPath(item.slug)}
+                      className={rowActionClass}
+                    >
                       {messages.common.view}
                     </Link>
                   ) : null}

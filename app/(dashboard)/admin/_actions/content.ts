@@ -26,7 +26,7 @@ export async function createContentAction(
 ): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireUser();
-    const created = await createContent(type, readContent(formData, user.id));
+    const created = await createContent(type, readContent(formData, user.id, type));
     if (type === "post") {
       await setPostTerms(created.id, readTerms(formData));
       await setFeaturedImage(created.id, readFeaturedImage(formData));
@@ -44,7 +44,7 @@ export async function updateContentAction(
 ): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireUser();
-    const updated = await updateContent(id, type, readContent(formData, user.id));
+    const updated = await updateContent(id, type, readContent(formData, user.id, type));
     if (type === "post") {
       await setPostTerms(id, readTerms(formData));
       await setFeaturedImage(id, readFeaturedImage(formData));
@@ -101,7 +101,7 @@ function listTarget(type: ContentType, query: string, patch: Record<string, stri
   return `${base(type)}?${next}`;
 }
 
-function readContent(formData: FormData, authorId: number) {
+function readContent(formData: FormData, authorId: number, type: ContentType) {
   return {
     title: readText(formData, "title"),
     slug: readText(formData, "slug"),
@@ -109,7 +109,14 @@ function readContent(formData: FormData, authorId: number) {
     excerpt: readText(formData, "excerpt"),
     status: readText(formData, "status"),
     authorId,
+    parentId: readParent(formData, type),
   };
+}
+
+function readParent(formData: FormData, type: ContentType) {
+  if (type !== "page") return 0;
+  const id = Number(readText(formData, "parent_id"));
+  return Number.isInteger(id) && id > 0 ? id : 0;
 }
 
 function readFeaturedImage(formData: FormData) {

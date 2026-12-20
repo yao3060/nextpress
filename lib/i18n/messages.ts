@@ -7,6 +7,7 @@ export const ERROR_CODES = [
   "content.body",
   "content.excerpt",
   "content.missing",
+  "content.parent",
   "content.slug",
   "content.slugReserved",
   "content.slugTaken",
@@ -139,9 +140,11 @@ export type Messages = {
     list: string;
     noFeaturedImage: string;
     noMedia: string;
+    noParent: string;
     noMediaResults: string;
     numbered: string;
     page: string;
+    parentPage: string;
     pending: string;
     permalink: string;
     post: string;
@@ -336,9 +339,11 @@ export const zhCN: Messages = {
     list: "列表",
     noFeaturedImage: "尚未设置特色图片。",
     noMedia: "媒体库还没有图片。",
+    noParent: "（顶层页面）",
     noMediaResults: "没有匹配的媒体。",
     numbered: "编号",
     page: "页面",
+    parentPage: "父级页面",
     pending: "待审核",
     permalink: "公开地址",
     post: "文章",
@@ -446,6 +451,7 @@ export const zhCN: Messages = {
     "content.body": "正文不能超过 100000 个字符。",
     "content.excerpt": "摘要不能超过 500 个字符。",
     "content.missing": "内容不存在。",
+    "content.parent": "父级页面无效。",
     "content.slug": "别名只能包含文字、数字、下划线和连字符。",
     "content.slugReserved": "这个别名不可用。",
     "content.slugTaken": "别名已被使用。",
@@ -571,9 +577,11 @@ const en: Messages = {
     list: "List",
     noFeaturedImage: "No featured image set.",
     noMedia: "The media library has no images.",
+    noParent: "(top level)",
     noMediaResults: "No matching media.",
     numbered: "Numbered",
     page: "page",
+    parentPage: "Parent page",
     pending: "Pending review",
     permalink: "Permalink",
     post: "post",
@@ -682,6 +690,7 @@ const en: Messages = {
     "content.body": "Content must be 100000 characters or fewer.",
     "content.excerpt": "The excerpt must be 500 characters or fewer.",
     "content.missing": "That content does not exist.",
+    "content.parent": "That parent page is not valid.",
     "content.slug": "Slugs can only contain letters, numbers, underscores, and hyphens.",
     "content.slugReserved": "This slug is not available.",
     "content.slugTaken": "This slug is already in use.",

@@ -1,37 +1,13 @@
-import { Suspense } from "react";
-import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { findPublished } from "@/lib/content";
+import type { ContentEntry } from "@/lib/content";
 import { getSiteSettings } from "@/lib/options";
-import { formatStoredDate } from "@/lib/wp-date";
-import { listTermsByPostIds } from "@/lib/terms";
 import { termPath } from "@/lib/slug";
-import { summarize } from "@/lib/text";
-import { ArticleBody } from "../_components/article-body";
+import { listTermsByPostIds } from "@/lib/terms";
+import { formatStoredDate } from "@/lib/wp-date";
+import { ArticleBody } from "./article-body";
 
-export async function generateMetadata(props: PageProps<"/[slug]">): Promise<Metadata> {
-  const { slug } = await props.params;
-  const entry = await findPublished(slug);
-  if (!entry) return { title: "未找到" };
-  return {
-    title: entry.title,
-    description: summarize(entry.excerpt, entry.content) || entry.title,
-  };
-}
-
-export default function EntryPage(props: PageProps<"/[slug]">) {
-  return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">正在加载…</p>}>
-      <Entry params={props.params} />
-    </Suspense>
-  );
-}
-
-async function Entry({ params }: { params: PageProps<"/[slug]">["params"] }) {
-  const { slug } = await params;
-  const [entry, settings] = await Promise.all([findPublished(slug), getSiteSettings()]);
-  if (!entry) notFound();
+export async function EntryView({ entry }: { entry: ContentEntry }) {
+  const settings = await getSiteSettings();
   const terms = entry.type === "post" ? (await listTermsByPostIds([entry.id])).get(entry.id) : null;
   return (
     <article>

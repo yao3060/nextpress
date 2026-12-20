@@ -25,6 +25,7 @@ export type ContentSummary = {
   status: string;
   date: string;
   authorId: number;
+  parentId: number;
 };
 
 export type ContentEntry = ContentSummary & {
@@ -41,11 +42,18 @@ export type ContentInput = {
   excerpt: string;
   status: string;
   authorId: number;
+  parentId: number;
 };
+
+type ContentEntryRow = Omit<ContentEntry, "parentId"> & { parentid: number };
+
+function withParentId(row: ContentEntryRow): ContentEntry {
+  return { ...row, parentId: row.parentid };
+}
 
 const selectEntry = `p."ID" AS id, p.post_title AS title, p.post_name AS slug, p.post_status AS status,
   p.post_date AS date, p.post_content AS content, p.post_excerpt AS excerpt, p.post_type AS type,
-  p.post_author AS authorid,
+  p.post_author AS authorid, p.post_parent AS parentid,
   COALESCE(NULLIF(u.display_name, ''), u.user_login, '') AS author`;
 
 const TRASH_STATUS_META = "_wp_trash_meta_status";
@@ -91,14 +99,15 @@ export async function listContent(
     params.push(term, term, term);
   }
 
-  return db.query<ContentSummary>(
+  const rows = await db.query<Omit<ContentSummary, "parentId"> & { parentid: number }>(
     `SELECT "ID" AS id, post_title AS title, post_name AS slug, post_status AS status,
-            post_date AS date, post_author AS authorid
+            post_date AS date, post_author AS authorid, post_parent AS parentid
      FROM ${db.tables.posts}
      WHERE ${conditions.join(" AND ")}
      ORDER BY post_modified DESC, "ID" DESC`,
     params,
   );
+  return rows.map((row) => ({ ...row, parentId: row.parentid }));
 }
 
 export async function countContentViews(
@@ -144,7 +153,7 @@ export async function countContent(type: ContentType) {
 
 export async function getContent(id: number, type: ContentType) {
   const db = await requestDb();
-  const rows = await db.query<ContentEntry>(
+  const rows = await db.query<ContentEntryRow>(
     `SELECT ${selectEntry}
      FROM ${db.tables.posts} p
      LEFT JOIN ${db.tables.users} u ON u."ID" = p.post_author
@@ -152,7 +161,18 @@ export async function getContent(id: number, type: ContentType) {
      LIMIT 1`,
     [id, type],
   );
-  return rows[0] ?? null;
+  return rows[0] ? withParentId(rows[0]) : null;
+}
+
+export async function listPageOptions() {
+  const db = await requestDb();
+  const rows = await db.query<{ id: number; title: string; parentid: number }>(
+    `SELECT "ID" AS id, post_title AS title, post_parent AS parentid
+     FROM ${db.tables.posts}
+     WHERE post_type = 'page' AND post_status <> 'trash'
+     ORDER BY post_parent, "ID"`,
+  );
+  return rows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentid }));
 }
 
 export async function getFeaturedImageId(postId: number) {
@@ -192,7 +212,7 @@ export async function setFeaturedImage(postId: number, attachmentId: number | nu
 
 export async function listPublishedPosts(limit: number) {
   const db = await requestDb();
-  return db.query<ContentEntry>(
+  const rows = await db.query<ContentEntryRow>(
     `SELECT ${selectEntry}
      FROM ${db.tables.posts} p
      LEFT JOIN ${db.tables.users} u ON u."ID" = p.post_author
@@ -201,11 +221,12 @@ export async function listPublishedPosts(limit: number) {
      LIMIT ?`,
     [limit],
   );
+  return rows.map(withParentId);
 }
 
 export async function listPublishedPostsByTerm(taxonomyId: number, limit: number) {
   const db = await requestDb();
-  return db.query<ContentEntry>(
+  const rows = await db.query<ContentEntryRow>(
     `SELECT ${selectEntry}
      FROM ${db.tables.posts} p
      JOIN ${db.tables.termRelationships} r ON r.object_id = p."ID"
@@ -217,6 +238,7 @@ export async function listPublishedPostsByTerm(taxonomyId: number, limit: number
      LIMIT ?`,
     [taxonomyId, limit],
   );
+  return rows.map(withParentId);
 }
 
 export const findPublished = cache(async (rawSlug: string) => {
@@ -226,9 +248,77 @@ export const findPublished = cache(async (rawSlug: string) => {
   return findPublishedOfType(slug, "post");
 });
 
+type PageRow = { id: number; slug: string; parentid: number };
+
+async function queryPageRows(publishedOnly = false) {
+  const db = await requestDb();
+  return db.query<PageRow>(
+    `SELECT "ID" AS id, post_name AS slug, post_parent AS parentid
+     FROM ${db.tables.posts}
+     WHERE post_type = 'page' AND post_status <> 'trash'${
+       publishedOnly ? " AND post_status = 'publish'" : ""
+     }`,
+  );
+}
+
+function buildPagePaths(rows: PageRow[]) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const paths = new Map<number, string>();
+  const pathFor = (id: number, seen: Set<number>): string => {
+    const cached = paths.get(id);
+    if (cached) return cached;
+    const row = byId.get(id);
+    if (!row || seen.has(id)) return "";
+    seen.add(id);
+    const parent = row.parentid ? pathFor(row.parentid, seen) : "";
+    const path = `${parent}/${row.slug}`;
+    paths.set(id, path);
+    return path;
+  };
+  for (const row of rows) pathFor(row.id, new Set());
+  return paths;
+}
+
+export async function listPagePaths() {
+  return buildPagePaths(await queryPageRows());
+}
+
+export async function getPagePath(id: number) {
+  const paths = await listPagePaths();
+  return paths.get(id) ?? "";
+}
+
+export const findPublishedByPath = cache(async (rawSegments: string[]) => {
+  const segments = rawSegments.map(decodePathSlug).filter(Boolean);
+  if (segments.length < 2) return null;
+  const rows = await queryPageRows(true);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const last = segments[segments.length - 1];
+  for (const candidate of rows.filter((row) => row.slug === last)) {
+    const chain: string[] = [];
+    const seen = new Set<number>();
+    let cursor: number | undefined = candidate.id;
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor);
+      const row = byId.get(cursor);
+      if (!row) break;
+      chain.unshift(row.slug);
+      cursor = row.parentid || undefined;
+    }
+    if (
+      chain.length === segments.length &&
+      chain.every((slug, index) => slug === segments[index])
+    ) {
+      return getContent(candidate.id, "page");
+    }
+  }
+  return null;
+});
+
 export async function createContent(type: ContentType, input: ContentInput) {
   const fields = normalize(input);
   const db = await requestDb();
+  await validateParent(db, type, 0, fields.parentId);
   const slug = await resolveSlug(db, fields.slug, fields.title, type);
   const { local, gmt } = await timestamps();
   const guid = `${siteBase()}/${slug}`;
@@ -239,7 +329,7 @@ export async function createContent(type: ContentType, input: ContentInput) {
       post_status, comment_status, ping_status, post_password, post_name,
       to_ping, pinged, post_modified, post_modified_gmt, post_content_filtered,
       post_parent, guid, menu_order, post_type, post_mime_type, comment_count
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'closed', 'closed', '', ?, '', '', ?, ?, '', 0, ?, 0, ?, '', 0)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'closed', 'closed', '', ?, '', '', ?, ?, '', ?, ?, 0, ?, '', 0)`,
     [
       input.authorId,
       local,
@@ -251,6 +341,7 @@ export async function createContent(type: ContentType, input: ContentInput) {
       slug,
       local,
       gmt,
+      fields.parentId,
       guid,
       type,
     ],
@@ -263,14 +354,26 @@ export async function updateContent(id: number, type: ContentType, input: Conten
   if (!existing) throw new AppError("content.missing");
   const fields = normalize(input);
   const db = await requestDb();
+  await validateParent(db, type, id, fields.parentId);
   const slug = await resolveSlug(db, fields.slug, fields.title, type, id);
   const { local, gmt } = await timestamps();
   await db.execute(
     `UPDATE ${db.tables.posts}
      SET post_content = ?, post_title = ?, post_excerpt = ?, post_status = ?, post_name = ?,
-         post_modified = ?, post_modified_gmt = ?
+         post_parent = ?, post_modified = ?, post_modified_gmt = ?
      WHERE "ID" = ? AND post_type = ?`,
-    [fields.content, fields.title, fields.excerpt, fields.status, slug, local, gmt, id, type],
+    [
+      fields.content,
+      fields.title,
+      fields.excerpt,
+      fields.status,
+      slug,
+      fields.parentId,
+      local,
+      gmt,
+      id,
+      type,
+    ],
   );
   return { slug, previousSlug: existing.slug };
 }
@@ -346,7 +449,7 @@ export function parseStatus(value: string): ContentStatus {
 
 async function findPublishedOfType(slug: string, type: ContentType) {
   const db = await requestDb();
-  const rows = await db.query<ContentEntry>(
+  const rows = await db.query<ContentEntryRow>(
     `SELECT ${selectEntry}
      FROM ${db.tables.posts} p
      LEFT JOIN ${db.tables.users} u ON u."ID" = p.post_author
@@ -354,7 +457,7 @@ async function findPublishedOfType(slug: string, type: ContentType) {
      LIMIT 1`,
     [slug, type],
   );
-  return rows[0] ?? null;
+  return rows[0] ? withParentId(rows[0]) : null;
 }
 
 function normalize(input: ContentInput) {
@@ -366,7 +469,31 @@ function normalize(input: ContentInput) {
   if (!title || title.length > 200) throw new AppError("content.title");
   if (content.length > 100_000) throw new AppError("content.body");
   if (excerpt.length > 500) throw new AppError("content.excerpt");
-  return { title, content, excerpt, status, slug: input.slug.trim() };
+  return { title, content, excerpt, status, slug: input.slug.trim(), parentId: input.parentId };
+}
+
+async function validateParent(
+  db: Awaited<ReturnType<typeof requestDb>>,
+  type: ContentType,
+  id: number,
+  parentId: number,
+) {
+  if (type !== "page" || parentId === 0) return;
+  if (parentId === id) throw new AppError("content.parent");
+  const rows = await db.query<{ id: number; parentid: number }>(
+    `SELECT "ID" AS id, post_parent AS parentid
+     FROM ${db.tables.posts}
+     WHERE post_type = 'page' AND post_status <> 'trash'`,
+  );
+  const parents = new Map(rows.map((row) => [row.id, row.parentid]));
+  if (!parents.has(parentId)) throw new AppError("content.parent");
+  const seen = new Set<number>();
+  let cursor = parentId;
+  while (cursor && !seen.has(cursor)) {
+    if (cursor === id) throw new AppError("content.parent");
+    seen.add(cursor);
+    cursor = parents.get(cursor) ?? 0;
+  }
 }
 
 async function resolveSlug(

@@ -1,14 +1,21 @@
 import { updateContentAction, createContentAction } from "../_actions/content";
-import { getFeaturedImageId, type ContentEntry, type ContentType } from "@/lib/content";
+import {
+  getFeaturedImageId,
+  getPagePath,
+  listPageOptions,
+  type ContentEntry,
+  type ContentType,
+} from "@/lib/content";
 import { getAdminMessages } from "@/lib/i18n/admin";
 import { fill } from "@/lib/i18n/messages";
 import { getEnv } from "@/lib/env";
 import { listMedia } from "@/lib/media";
-import { contentPath, publicContentUrl } from "@/lib/slug";
+import { contentPath } from "@/lib/slug";
 import { EditorForm } from "./editor-form";
 import { FeaturedImageField } from "./featured-image-field";
 import { SelectField, TextArea, TextField } from "./fields";
 import { Notice, PageHeader } from "./page-header";
+import { PageParentField } from "./page-parent-field";
 import { PostTermsFields } from "./post-terms";
 import { TinyMceField } from "./tinymce-field";
 import { muted } from "./styles";
@@ -28,6 +35,8 @@ export async function ContentEditor({
     .map((entry) => ({ id: entry.id, title: entry.title, url: entry.url }));
   const featuredId = item ? await getFeaturedImageId(item.id) : 0;
   const featuredUrl = media.find((entry) => entry.id === featuredId)?.url ?? "";
+  const pages = type === "page" ? await listPageOptions() : [];
+  const pagePath = type === "page" && item ? await getPagePath(item.id) : "";
   const noun = type === "post" ? messages.content.post : messages.content.page;
   const action = item
     ? updateContentAction.bind(null, type, item.id)
@@ -56,8 +65,11 @@ export async function ContentEditor({
               {item?.slug ? (
                 <p className={muted}>
                   {messages.content.permalink}：
-                  <a href={contentPath(item.slug)} className="text-wp-blue hover:text-wp-blue-dark">
-                    {publicContentUrl(item.slug, getEnv().siteUrl)}
+                  <a
+                    href={pagePath || contentPath(item.slug)}
+                    className="text-wp-blue hover:text-wp-blue-dark"
+                  >
+                    {`${getEnv().siteUrl.replace(/\/$/, "")}${pagePath || contentPath(item.slug)}`}
                   </a>
                 </p>
               ) : null}
@@ -87,13 +99,20 @@ export async function ContentEditor({
                 <FeaturedImageField media={media} initialId={featuredId} initialUrl={featuredUrl} />
                 <PostTermsFields postId={item?.id} />
               </>
-            ) : null
+            ) : (
+              <PageParentField
+                pages={pages}
+                currentId={item?.id ?? 0}
+                parentId={item?.parentId ?? 0}
+                messages={messages}
+              />
+            )
           }
           deleteUrl={
             item ? `/api/core/v1/${type === "post" ? "posts" : "pages"}/${item.id}` : undefined
           }
           listHref={type === "post" ? "/admin/posts" : "/admin/pages"}
-          previewHref={item?.slug ? contentPath(item.slug) : undefined}
+          previewHref={item ? pagePath || contentPath(item.slug) : undefined}
         />
       </div>
     </div>
