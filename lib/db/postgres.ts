@@ -9,6 +9,11 @@ const bigintAsNumber = {
   serialize: (value: number) => String(value),
 };
 
+const rawDateString = {
+  from: [1082, 1114, 1184],
+  parse: (value: string) => value,
+};
+
 type QueryClient = {
   unsafe(
     query: string,
@@ -29,7 +34,7 @@ export function openPostgres(databaseUrl: string, prefix: string): Database {
     onnotice: () => {},
     connection: { application_name: "nextpress" },
     ...(needsSsl ? { ssl: "require" as const } : {}),
-    types: { bigint: bigintAsNumber },
+    types: { bigint: bigintAsNumber, rawDate: rawDateString },
   });
   return createClient(sql as unknown as QueryClient, prefix, true);
 }

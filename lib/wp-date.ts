@@ -20,7 +20,12 @@ export function formatNow(format: string, timeZone: string, locale: string) {
   return formatParts(format, zonedParts(new Date(), timeZone || "UTC"), locale);
 }
 
-export function formatStoredDate(value: string, format: string, locale = "zh-CN") {
+export function formatStoredDate(
+  value: string | null | undefined,
+  format: string,
+  locale = "zh-CN",
+) {
+  if (!value) return "";
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(value.trim());
   if (!match || match[1] === "0000") return "";
   return formatParts(
