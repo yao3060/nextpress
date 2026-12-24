@@ -7,7 +7,7 @@ import { AppError } from "./app-error";
 import { renderContentHtml } from "./sanitize";
 import { removeObjectTerms } from "./terms";
 import { requestDb } from "./request-db";
-import { decodePathSlug, isReservedSlug, isValidSlug, slugify } from "./slug";
+import { canonicalSlug, isReservedSlug, isValidSlug, slugVariants, slugify } from "./slug";
 import { getSiteSettings } from "./options";
 import { wpNow } from "./wp-date";
 
@@ -210,7 +210,15 @@ export async function setFeaturedImage(postId: number, attachmentId: number | nu
   });
 }
 
-export async function listPublishedPosts(limit: number) {
+export async function countPublishedPosts() {
+  const db = await requestDb();
+  const rows = await db.query<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM ${db.tables.posts} WHERE post_type = 'post' AND post_status = 'publish'`,
+  );
+  return Number(rows[0]?.count ?? 0);
+}
+
+export async function listPublishedPosts(limit: number, offset = 0) {
   const db = await requestDb();
   const rows = await db.query<ContentEntryRow>(
     `SELECT ${selectEntry}
@@ -218,13 +226,27 @@ export async function listPublishedPosts(limit: number) {
      LEFT JOIN ${db.tables.users} u ON u."ID" = p.post_author
      WHERE p.post_type = 'post' AND p.post_status = 'publish'
      ORDER BY p.post_date DESC, p."ID" DESC
-     LIMIT ?`,
-    [limit],
+     LIMIT ? OFFSET ?`,
+    [limit, offset],
   );
   return rows.map(withParentId);
 }
 
-export async function listPublishedPostsByTerm(taxonomyId: number, limit: number) {
+export async function countPublishedPostsByTerm(taxonomyId: number) {
+  const db = await requestDb();
+  const rows = await db.query<{ count: number }>(
+    `SELECT COUNT(*) AS count
+     FROM ${db.tables.posts} p
+     JOIN ${db.tables.termRelationships} r ON r.object_id = p."ID"
+     WHERE r.term_taxonomy_id = ?
+       AND p.post_type = 'post'
+       AND p.post_status = 'publish'`,
+    [taxonomyId],
+  );
+  return Number(rows[0]?.count ?? 0);
+}
+
+export async function listPublishedPostsByTerm(taxonomyId: number, limit: number, offset = 0) {
   const db = await requestDb();
   const rows = await db.query<ContentEntryRow>(
     `SELECT ${selectEntry}
@@ -235,14 +257,14 @@ export async function listPublishedPostsByTerm(taxonomyId: number, limit: number
        AND p.post_type = 'post'
        AND p.post_status = 'publish'
      ORDER BY p.post_date DESC, p."ID" DESC
-     LIMIT ?`,
-    [taxonomyId, limit],
+     LIMIT ? OFFSET ?`,
+    [taxonomyId, limit, offset],
   );
   return rows.map(withParentId);
 }
 
 export const findPublished = cache(async (rawSlug: string) => {
-  const slug = decodePathSlug(rawSlug);
+  const slug = canonicalSlug(rawSlug);
   const page = await findPublishedOfType(slug, "page");
   if (page) return page;
   return findPublishedOfType(slug, "post");
@@ -289,12 +311,12 @@ export async function getPagePath(id: number) {
 }
 
 export const findPublishedByPath = cache(async (rawSegments: string[]) => {
-  const segments = rawSegments.map(decodePathSlug).filter(Boolean);
+  const segments = rawSegments.map(canonicalSlug).filter(Boolean);
   if (segments.length < 2) return null;
   const rows = await queryPageRows(true);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const last = segments[segments.length - 1];
-  for (const candidate of rows.filter((row) => row.slug === last)) {
+  for (const candidate of rows.filter((row) => canonicalSlug(row.slug) === last)) {
     const chain: string[] = [];
     const seen = new Set<number>();
     let cursor: number | undefined = candidate.id;
@@ -302,7 +324,7 @@ export const findPublishedByPath = cache(async (rawSegments: string[]) => {
       seen.add(cursor);
       const row = byId.get(cursor);
       if (!row) break;
-      chain.unshift(row.slug);
+      chain.unshift(canonicalSlug(row.slug));
       cursor = row.parentid || undefined;
     }
     if (
@@ -355,7 +377,7 @@ export async function updateContent(id: number, type: ContentType, input: Conten
   const fields = normalize(input);
   const db = await requestDb();
   await validateParent(db, type, id, fields.parentId);
-  const slug = await resolveSlug(db, fields.slug, fields.title, type, id);
+  const slug = await resolveSlug(db, fields.slug, fields.title, type, id, existing.slug);
   const { local, gmt } = await timestamps();
   await db.execute(
     `UPDATE ${db.tables.posts}
@@ -448,16 +470,29 @@ export function parseStatus(value: string): ContentStatus {
 }
 
 async function findPublishedOfType(slug: string, type: ContentType) {
+  const variants = slugVariants(slug);
+  if (variants.length === 0) return null;
   const db = await requestDb();
+  const placeholders = variants.map(() => "?").join(", ");
   const rows = await db.query<ContentEntryRow>(
     `SELECT ${selectEntry}
      FROM ${db.tables.posts} p
      LEFT JOIN ${db.tables.users} u ON u."ID" = p.post_author
-     WHERE p.post_name = ? AND p.post_status = 'publish' AND p.post_type = ?
+     WHERE p.post_name IN (${placeholders}) AND p.post_status = 'publish' AND p.post_type = ?
      LIMIT 1`,
-    [slug, type],
+    [...variants, type],
   );
-  return rows[0] ? withParentId(rows[0]) : null;
+  if (rows[0]) return withParentId(rows[0]);
+  // WordPress slugs may contain literal characters that urlencode would encode.
+  const all = await db.query<ContentEntryRow>(
+    `SELECT ${selectEntry}
+     FROM ${db.tables.posts} p
+     LEFT JOIN ${db.tables.users} u ON u."ID" = p.post_author
+     WHERE p.post_status = 'publish' AND p.post_type = ?`,
+    [type],
+  );
+  const match = all.find((row) => canonicalSlug(row.slug) === slug);
+  return match ? withParentId(match) : null;
 }
 
 function normalize(input: ContentInput) {
@@ -502,7 +537,9 @@ async function resolveSlug(
   title: string,
   type: ContentType,
   excludeId?: number,
+  keepSlug?: string,
 ) {
+  if (keepSlug && requested === keepSlug) return keepSlug;
   const explicit = requested.length > 0;
   const base = slugify(requested || title) || (type === "page" ? "page" : "post");
   if (explicit) {

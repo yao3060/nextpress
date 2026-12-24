@@ -1,20 +1,26 @@
 import { Suspense } from "react";
-import { listPublishedPosts } from "@/lib/content";
+import { countPublishedPosts, listPublishedPosts } from "@/lib/content";
 import { listTermsByPostIds } from "@/lib/terms";
 import { getSiteSettings } from "@/lib/options";
 import { PostList } from "./_components/post-list";
+import { PostPagination, resolvePage } from "./_components/post-pagination";
 
-export default function HomePage() {
+export default function HomePage(props: PageProps<"/">) {
   return (
     <Suspense fallback={<p className="text-sm text-zinc-500">正在加载…</p>}>
-      <HomeContent />
+      <HomeContent searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function HomeContent() {
+async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const settings = await getSiteSettings();
-  const posts = await listPublishedPosts(settings.postsPerPage);
+  const query = await searchParams;
+  const perPage = Math.max(1, settings.postsPerPage);
+  const total = await countPublishedPosts();
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const page = resolvePage(query.page, totalPages);
+  const posts = await listPublishedPosts(perPage, (page - 1) * perPage);
   const terms = await listTermsByPostIds(posts.map((post) => post.id));
   return (
     <div>
@@ -25,6 +31,11 @@ async function HomeContent() {
       <div className="mt-10">
         <PostList posts={posts} terms={terms} dateFormat={settings.dateFormat} />
       </div>
+      <PostPagination
+        page={page}
+        totalPages={totalPages}
+        hrefFor={(target) => (target === 1 ? "/" : `/?page=${target}`)}
+      />
     </div>
   );
 }

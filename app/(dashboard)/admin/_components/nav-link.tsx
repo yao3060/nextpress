@@ -42,10 +42,12 @@ export function PostsMenu({
   posts,
   categories,
   tags,
+  showTerms = true,
 }: {
   posts: string;
   categories: string;
   tags: string;
+  showTerms?: boolean;
 }) {
   const pathname = usePathname();
   const section =
@@ -57,20 +59,22 @@ export function PostsMenu({
       <NavLink href="/admin/posts" active={section} icon="posts">
         {posts}
       </NavLink>
-      <div
-        className={
-          section
-            ? "bg-wp-submenu py-1"
-            : "absolute top-0 left-full z-40 hidden w-40 bg-wp-submenu py-1 shadow-[0_3px_5px_rgba(0,0,0,0.2)] group-hover/posts:block group-focus-within/posts:block"
-        }
-      >
-        <NavLink href="/admin/categories" nested>
-          {categories}
-        </NavLink>
-        <NavLink href="/admin/tags" nested>
-          {tags}
-        </NavLink>
-      </div>
+      {showTerms ? (
+        <div
+          className={
+            section
+              ? "bg-wp-submenu py-1"
+              : "absolute top-0 left-full z-40 hidden w-40 bg-wp-submenu py-1 shadow-[0_3px_5px_rgba(0,0,0,0.2)] group-hover/posts:block group-focus-within/posts:block"
+          }
+        >
+          <NavLink href="/admin/categories" nested>
+            {categories}
+          </NavLink>
+          <NavLink href="/admin/tags" nested>
+            {tags}
+          </NavLink>
+        </div>
+      ) : null}
     </div>
   );
 }

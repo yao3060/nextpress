@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { runAction, type ActionState } from "@/lib/action-state";
 import { AppError } from "@/lib/app-error";
 import { readText } from "@/lib/read-form";
-import { requireUser } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 import { createTerm, deleteTerm, updateTerm, type Taxonomy } from "@/lib/terms";
 
 export async function createTermAction(
@@ -14,7 +14,7 @@ export async function createTermAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    await requireUser();
+    await requireCapability("manage_categories");
     await createTerm(readTerm(taxonomy, formData));
     revalidateTermPaths();
     redirect(termPath(taxonomy));
@@ -29,7 +29,7 @@ export async function updateTermAction(
 ): Promise<ActionState> {
   const path = `${termPath(taxonomy)}/${taxonomyId}`;
   return runAction(async () => {
-    await requireUser();
+    await requireCapability("manage_categories");
     await updateTerm(taxonomyId, readTerm(taxonomy, formData));
     revalidateTermPaths();
     redirect(`${path}?saved=1`);
@@ -39,7 +39,7 @@ export async function updateTermAction(
 export async function deleteTermAction(taxonomy: Taxonomy, taxonomyId: number) {
   const path = termPath(taxonomy);
   try {
-    await requireUser();
+    await requireCapability("manage_categories");
     await deleteTerm(taxonomyId);
     revalidateTermPaths();
     revalidatePath("/", "layout");

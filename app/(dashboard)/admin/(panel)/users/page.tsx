@@ -12,9 +12,10 @@ import {
 } from "../../_components/styles";
 import { deleteUserAction } from "../../_actions/users";
 import { getAdminMessages } from "@/lib/i18n/admin";
-import { errorText, zhCN } from "@/lib/i18n/messages";
+import { errorText, roleLabel, zhCN } from "@/lib/i18n/messages";
 import { queryValue } from "@/lib/read-form";
-import { requireAdmin } from "@/lib/session";
+import { getRoles } from "@/lib/roles";
+import { requireCapability } from "@/lib/session";
 import { listUsers } from "@/lib/users";
 
 export async function generateMetadata() {
@@ -34,8 +35,8 @@ async function Users({
 }: {
   searchParams: PageProps<"/admin/users">["searchParams"];
 }) {
-  const actor = await requireAdmin();
-  const [users, messages] = await Promise.all([listUsers(), getAdminMessages()]);
+  const actor = await requireCapability("list_users");
+  const [users, messages, roles] = await Promise.all([listUsers(), getAdminMessages(), getRoles()]);
   const error = queryValue((await searchParams).error);
   return (
     <div>
@@ -69,11 +70,11 @@ async function Users({
               <td className={listCell}>{user.displayName}</td>
               <td className={listCell}>{user.email}</td>
               <td className={listCell}>
-                {user.role === "administrator"
-                  ? messages.users.administrator
-                  : user.role === "editor"
-                    ? messages.users.editor
-                    : messages.users.unset}
+                {user.roles.length
+                  ? user.roles
+                      .map((slug) => roleLabel(messages, slug, roles[slug]?.name))
+                      .join("、")
+                  : messages.users.unset}
               </td>
               <td className={`${listCell} text-right`}>
                 {user.id === actor.id ? null : (

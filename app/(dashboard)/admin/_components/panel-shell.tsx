@@ -3,9 +3,10 @@ import Link from "next/link";
 import { setLocaleAction } from "../_actions/locale";
 import { getAdminMessages } from "@/lib/i18n/admin";
 import type { Locale } from "@/lib/i18n/locale";
-import { zhCN } from "@/lib/i18n/messages";
+import { roleLabel, zhCN } from "@/lib/i18n/messages";
 import { getSiteSettings } from "@/lib/options";
-import { getSession } from "@/lib/session";
+import { getRoles } from "@/lib/roles";
+import { can, getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { I18nProvider } from "./i18n";
 import { LogoutButton } from "./logout-button";
@@ -22,9 +23,14 @@ export function PanelLayout({ children }: { children: React.ReactNode }) {
 async function PanelShell({ children }: { children: React.ReactNode }) {
   const user = await getSession();
   if (!user) redirect("/admin/login");
-  const [settings, messages] = await Promise.all([getSiteSettings(), getAdminMessages()]);
-  const admin = user.role === "administrator";
-  const role = user.role === "administrator" ? messages.users.administrator : messages.users.editor;
+  const [settings, messages, roles] = await Promise.all([
+    getSiteSettings(),
+    getAdminMessages(),
+    getRoles(),
+  ]);
+  const role = (user.roles.length ? user.roles : [user.role])
+    .map((slug) => roleLabel(messages, slug, roles[slug]?.name))
+    .join("、");
   return (
     <I18nProvider messages={messages} locale={user.locale}>
       <div className="min-h-screen bg-wp-base font-wp text-[13px] text-wp-ink">
@@ -56,26 +62,33 @@ async function PanelShell({ children }: { children: React.ReactNode }) {
             <NavLink href="/admin" icon="dashboard">
               {messages.nav.overview}
             </NavLink>
-            <PostsMenu
-              posts={messages.nav.posts}
-              categories={messages.nav.categories}
-              tags={messages.nav.tags}
-            />
-            <NavLink href="/admin/pages" icon="pages">
-              {messages.nav.pages}
-            </NavLink>
-            <NavLink href="/admin/media" icon="media">
-              {messages.nav.media}
-            </NavLink>
-            {admin ? (
+            {can(user, "edit_posts") ? (
+              <PostsMenu
+                posts={messages.nav.posts}
+                categories={messages.nav.categories}
+                tags={messages.nav.tags}
+                showTerms={can(user, "manage_categories")}
+              />
+            ) : null}
+            {can(user, "edit_pages") ? (
+              <NavLink href="/admin/pages" icon="pages">
+                {messages.nav.pages}
+              </NavLink>
+            ) : null}
+            {can(user, "upload_files") ? (
+              <NavLink href="/admin/media" icon="media">
+                {messages.nav.media}
+              </NavLink>
+            ) : null}
+            {can(user, "edit_theme_options") ? (
               <AppearanceMenu appearance={messages.nav.appearance} menus={messages.nav.menus} />
             ) : null}
-            {admin ? (
+            {can(user, "list_users") ? (
               <NavLink href="/admin/users" icon="users">
                 {messages.nav.users}
               </NavLink>
             ) : null}
-            {admin ? (
+            {can(user, "manage_options") ? (
               <NavLink href="/admin/settings" icon="settings">
                 {messages.nav.settings}
               </NavLink>

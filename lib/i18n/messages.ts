@@ -192,7 +192,9 @@ export type Messages = {
   };
   users: {
     administrator: string;
+    author: string;
     confirmPassword: string;
+    contributor: string;
     displayName: string;
     editor: string;
     email: string;
@@ -201,6 +203,7 @@ export type Messages = {
     password: string;
     passwordOptional: string;
     role: string;
+    subscriber: string;
     unset: string;
   };
   media: { empty: string; hint: string; image: string; upload: string; uploaded: string };
@@ -275,7 +278,7 @@ export type Messages = {
     tag: string;
     tagHint: string;
   };
-  rest: { invalidId: string; unauthorized: string };
+  rest: { forbidden: string; invalidId: string; unauthorized: string };
   login: { password: string; submit: string; title: string; username: string };
   setup: {
     confirm: string;
@@ -430,7 +433,9 @@ export const zhCN: Messages = {
   },
   users: {
     administrator: "管理员",
+    author: "作者",
     confirmPassword: "确认密码",
+    contributor: "投稿者",
     displayName: "显示名",
     editor: "编辑",
     email: "邮箱",
@@ -439,6 +444,7 @@ export const zhCN: Messages = {
     password: "密码",
     passwordOptional: "密码留空则保持不变。",
     role: "角色",
+    subscriber: "订阅者",
     unset: "未设置",
   },
   media: {
@@ -519,7 +525,11 @@ export const zhCN: Messages = {
     tag: "标签",
     tagHint: "多个标签用中文或英文逗号分隔。",
   },
-  rest: { invalidId: "文章 ID 无效。", unauthorized: "需要登录。" },
+  rest: {
+    forbidden: "你没有权限执行此操作。",
+    invalidId: "文章 ID 无效。",
+    unauthorized: "需要登录。",
+  },
   login: { password: "密码", submit: "登录", title: "登录", username: "登录名" },
   setup: {
     confirm: "确认密码",
@@ -716,7 +726,9 @@ const en: Messages = {
   },
   users: {
     administrator: "Administrator",
+    author: "Author",
     confirmPassword: "Confirm password",
+    contributor: "Contributor",
     displayName: "Display name",
     editor: "Editor",
     email: "Email",
@@ -725,6 +737,7 @@ const en: Messages = {
     password: "Password",
     passwordOptional: "Leave the password blank to keep it.",
     role: "Role",
+    subscriber: "Subscriber",
     unset: "Not set",
   },
   media: {
@@ -806,7 +819,11 @@ const en: Messages = {
     tag: "tag",
     tagHint: "Separate tags with commas.",
   },
-  rest: { invalidId: "Invalid post ID.", unauthorized: "You are not currently logged in." },
+  rest: {
+    forbidden: "You are not allowed to do this.",
+    invalidId: "Invalid post ID.",
+    unauthorized: "You are not currently logged in.",
+  },
   login: { password: "Password", submit: "Log in", title: "Log in", username: "Username" },
   setup: {
     confirm: "Confirm password",
@@ -875,3 +892,14 @@ const en: Messages = {
     "user.selfDelete": "You cannot delete the user you are logged in as.",
   },
 };
+
+export function roleLabel(messages: Messages, slug: string, fallback?: string): string {
+  const labels: Record<string, string> = {
+    administrator: messages.users.administrator,
+    editor: messages.users.editor,
+    author: messages.users.author,
+    contributor: messages.users.contributor,
+    subscriber: messages.users.subscriber,
+  };
+  return labels[slug] ?? fallback ?? slug;
+}

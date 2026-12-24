@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { UserEditor } from "../../../_components/user-editor";
 import { getAdminMessages } from "@/lib/i18n/admin";
 import { zhCN } from "@/lib/i18n/messages";
-import { requireAdmin } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 
 export async function generateMetadata() {
   return { title: (await getAdminMessages()).meta.pages.newUser };
@@ -17,6 +17,6 @@ export default function NewUserPage() {
 }
 
 async function NewUser() {
-  await requireAdmin();
+  await requireCapability("create_users");
   return <UserEditor />;
 }

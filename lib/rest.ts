@@ -13,7 +13,7 @@ import { getEnv } from "@/lib/env";
 import { contentPath, publicContentUrl } from "@/lib/slug";
 import { getMessages } from "@/lib/i18n/messages";
 import { DEFAULT_LOCALE } from "@/lib/i18n/locale";
-import { getSession, type SessionUser } from "@/lib/session";
+import { can, getSession, type SessionUser } from "@/lib/session";
 
 export function restError(code: string, message: string, status: number) {
   return NextResponse.json({ code, message, data: { status } }, { status });
@@ -25,7 +25,8 @@ export function restSession(user: SessionUser) {
     username: user.login,
     name: user.displayName,
     email: user.email,
-    roles: [user.role],
+    roles: user.roles,
+    capabilities: user.capabilities,
     locale: user.locale,
   };
 }
@@ -40,6 +41,13 @@ export async function deleteRestItem(type: ContentType, rawId: string, force = f
   }
   const existing = await getContent(id, type);
   if (!existing) return restError("rest_post_invalid_id", messages.rest.invalidId, 404);
+  if (
+    !can(session, "delete_post", {
+      post: { authorId: existing.authorId, status: existing.status, type: existing.type },
+    })
+  ) {
+    return restError("rest_cannot_delete", messages.rest.forbidden, 403);
+  }
   if (force) await deleteContent(id, type);
   else await trashContent(id, type);
   revalidatePath("/");

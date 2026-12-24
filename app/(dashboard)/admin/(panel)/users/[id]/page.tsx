@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { UserEditor } from "../../../_components/user-editor";
 import { queryValue } from "@/lib/read-form";
-import { requireAdmin } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 import { getAdminMessages } from "@/lib/i18n/admin";
 import { zhCN } from "@/lib/i18n/messages";
 import { getUser } from "@/lib/users";
@@ -20,7 +20,7 @@ export default function EditUserPage(props: PageProps<"/admin/users/[id]">) {
 }
 
 async function Editor({ params, searchParams }: PageProps<"/admin/users/[id]">) {
-  const actor = await requireAdmin();
+  const actor = await requireCapability("edit_users");
   const { id } = await params;
   const userId = Number(id);
   if (!Number.isInteger(userId)) notFound();

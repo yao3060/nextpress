@@ -11,7 +11,7 @@ import { zhCN } from "@/lib/i18n/messages";
 import { listMedia } from "@/lib/media";
 import { getSiteSettings } from "@/lib/options";
 import { queryValue } from "@/lib/read-form";
-import { requireAdmin } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 
 export async function generateMetadata() {
   return { title: (await getAdminMessages()).meta.pages.settings };
@@ -30,7 +30,7 @@ async function Settings({
 }: {
   searchParams: PageProps<"/admin/settings">["searchParams"];
 }) {
-  await requireAdmin();
+  await requireCapability("manage_options");
   const [settings, messages, media] = await Promise.all([
     getSiteSettings(),
     getAdminMessages(),

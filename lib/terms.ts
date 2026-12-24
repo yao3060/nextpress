@@ -5,7 +5,7 @@ import type { Database } from "@/lib/db/sql";
 import { AppError } from "./app-error";
 import { readOption, writeOption } from "./options";
 import { requestDb } from "./request-db";
-import { decodePathSlug, slugify } from "./slug";
+import { canonicalSlug, slugVariants, slugify } from "./slug";
 
 export type Taxonomy = "category" | "post_tag";
 
@@ -109,20 +109,31 @@ export async function getTerm(taxonomy: Taxonomy, taxonomyId: number) {
 }
 
 export async function findTermBySlug(taxonomy: Taxonomy, rawSlug: string) {
-  const slug = decodePathSlug(rawSlug);
-  if (!slug) return null;
+  const slug = canonicalSlug(rawSlug);
+  const variants = slugVariants(slug);
+  if (variants.length === 0) return null;
   const db = await requestDb();
+  const placeholders = variants.map(() => "?").join(", ");
   const rows = await db.query<TermRow>(
     `SELECT tt.term_taxonomy_id AS taxonomyid, t.term_id AS termid, t.name AS name, t.slug AS slug,
             tt.description AS description, tt.parent AS parentid, tt.count AS count
      FROM ${db.tables.termTaxonomy} tt
      JOIN ${db.tables.terms} t ON t.term_id = tt.term_id
-     WHERE tt.taxonomy = ? AND t.slug = ?
+     WHERE tt.taxonomy = ? AND t.slug IN (${placeholders})
      LIMIT 1`,
-    [taxonomy, slug],
+    [taxonomy, ...variants],
   );
-  const row = rows[0];
-  return row ? normalizeTerm(row) : null;
+  if (rows[0]) return normalizeTerm(rows[0]);
+  const all = await db.query<TermRow>(
+    `SELECT tt.term_taxonomy_id AS taxonomyid, t.term_id AS termid, t.name AS name, t.slug AS slug,
+            tt.description AS description, tt.parent AS parentid, tt.count AS count
+     FROM ${db.tables.termTaxonomy} tt
+     JOIN ${db.tables.terms} t ON t.term_id = tt.term_id
+     WHERE tt.taxonomy = ?`,
+    [taxonomy],
+  );
+  const match = all.find((row) => canonicalSlug(row.slug) === slug);
+  return match ? normalizeTerm(match) : null;
 }
 
 export async function createTerm(input: TermInput) {

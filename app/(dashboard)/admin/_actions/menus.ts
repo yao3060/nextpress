@@ -19,7 +19,7 @@ import {
   type MenuItemInput,
 } from "@/lib/menus";
 import { readText } from "@/lib/read-form";
-import { requireAdmin } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 
 const BASE = "/admin/appearance/menus";
 
@@ -28,7 +28,7 @@ export async function createMenuAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    await requireAdmin();
+    await requireCapability("edit_theme_options");
     const menu = await createMenu(readText(formData, "name"));
     refreshMenus();
     redirect(menuPath(menu.termId, { created: "1" }));
@@ -41,7 +41,7 @@ export async function renameMenuAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    await requireAdmin();
+    await requireCapability("edit_theme_options");
     await renameMenu(termId, readText(formData, "name"));
     refreshMenus();
     redirect(menuPath(termId, { saved: "1" }));
@@ -50,7 +50,7 @@ export async function renameMenuAction(
 
 export async function deleteMenuAction(termId: number) {
   try {
-    await requireAdmin();
+    await requireCapability("edit_theme_options");
     await deleteMenu(termId);
     refreshMenus();
   } catch (error) {
@@ -64,7 +64,7 @@ export async function setPrimaryMenuAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    await requireAdmin();
+    await requireCapability("edit_theme_options");
     const termId = positiveInt(readText(formData, "menu"));
     await setPrimaryMenu(termId || null);
     refreshMenus();
@@ -78,7 +78,7 @@ export async function addMenuItemAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireAdmin();
+    const user = await requireCapability("edit_theme_options");
     await addMenuItem(termId, readMenuItemInput(formData), user.id);
     refreshMenus();
     redirect(menuPath(termId, { saved: "1" }));
@@ -93,7 +93,7 @@ export async function addMenuItemsAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireAdmin();
+    const user = await requireCapability("edit_theme_options");
     const ids = formData
       .getAll("object_id")
       .flatMap((value) => (typeof value === "string" ? positiveInt(value) : 0))
@@ -126,7 +126,7 @@ export async function updateMenuItemAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireAdmin();
+  await requireCapability("edit_theme_options");
   const termId = await getMenuItemMenuTermId(itemId);
   return runAction(async () => {
     await updateMenuItem(itemId, readMenuItemInput(formData));
@@ -136,7 +136,7 @@ export async function updateMenuItemAction(
 }
 
 export async function deleteMenuItemAction(itemId: number) {
-  await requireAdmin();
+  await requireCapability("edit_theme_options");
   const termId = await getMenuItemMenuTermId(itemId);
   try {
     await deleteMenuItem(itemId);
@@ -148,7 +148,7 @@ export async function deleteMenuItemAction(itemId: number) {
 }
 
 export async function moveMenuItemAction(itemId: number, direction: "up" | "down") {
-  await requireAdmin();
+  await requireCapability("edit_theme_options");
   const termId = await getMenuItemMenuTermId(itemId);
   try {
     await moveMenuItem(itemId, direction);
@@ -164,7 +164,7 @@ export async function reorderMenuItemAction(
   targetId: number,
   position: MenuItemDropPosition,
 ) {
-  await requireAdmin();
+  await requireCapability("edit_theme_options");
   const termId = await getMenuItemMenuTermId(itemId);
   try {
     await reorderMenuItem(itemId, targetId, position);

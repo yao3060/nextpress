@@ -35,6 +35,30 @@ export function decodePathSlug(raw: string) {
   return value;
 }
 
+/** Canonical decoded slug shared by router params and WordPress percent-encoded slugs. */
+export function canonicalSlug(raw: string) {
+  return decodePathSlug(raw).trim();
+}
+
+/** WordPress urlencode() equivalent for UTF-8 bytes (lowercase hex). */
+export function wpUrlEncodeSlug(value: string) {
+  let out = "";
+  for (const byte of Buffer.from(value, "utf8")) {
+    const char = String.fromCharCode(byte);
+    out += /[A-Za-z0-9_.-]/.test(char) ? char : `%${byte.toString(16).padStart(2, "0")}`;
+  }
+  return out;
+}
+
+/** Stored slug candidates for a canonical (decoded) slug. */
+export function slugVariants(raw: string) {
+  const canonical = canonicalSlug(raw);
+  if (!canonical) return [];
+  const wp = wpUrlEncodeSlug(canonical);
+  const js = encodeURIComponent(canonical);
+  return [...new Set([canonical, wp, wp.toUpperCase(), js, js.toLowerCase()])];
+}
+
 export function contentPath(slug: string) {
   const value = slug.trim();
   return value ? `/${value}` : "/";

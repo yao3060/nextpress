@@ -20,6 +20,7 @@ import {
   type ResolvedMenuItem,
 } from "@/lib/menus";
 import { queryValue } from "@/lib/read-form";
+import { requireCapability } from "@/lib/session";
 import { ActionForm } from "./action-form";
 import { DeleteForm } from "./delete-form";
 import { SelectField, TextField } from "./fields";
@@ -43,6 +44,7 @@ export async function MenuManager({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireCapability("edit_theme_options");
   const query = await searchParams;
   const tab = queryValue(query.tab) === "locations" ? "locations" : "edit";
   const [menus, messages, objects, primaryTermId] = await Promise.all([

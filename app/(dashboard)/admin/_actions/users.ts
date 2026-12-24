@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { runAction, type ActionState } from "@/lib/action-state";
 import { AppError } from "@/lib/app-error";
 import { readSecret, readText } from "@/lib/read-form";
-import { requireAdmin } from "@/lib/session";
+import { getRoles } from "@/lib/roles";
+import { requireCapability } from "@/lib/session";
 import { createUser, deleteUser, parseRole, updateUser } from "@/lib/users";
 
 export async function createUserAction(
@@ -13,8 +14,8 @@ export async function createUserAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    await requireAdmin();
-    const input = readUser(formData, true);
+    await requireCapability("create_users");
+    const input = await readUser(formData, true);
     const id = await createUser({ ...input, password: input.password });
     revalidatePath("/admin/users");
     redirect(`/admin/users/${id}`);
@@ -27,8 +28,8 @@ export async function updateUserAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    await requireAdmin();
-    await updateUser(id, readUser(formData, false));
+    await requireCapability("edit_users");
+    await updateUser(id, await readUser(formData, false));
     revalidatePath("/admin/users");
     redirect(`/admin/users/${id}?saved=1`);
   });
@@ -36,7 +37,7 @@ export async function updateUserAction(
 
 export async function deleteUserAction(id: number) {
   try {
-    const actor = await requireAdmin();
+    const actor = await requireCapability("delete_users");
     await deleteUser(id, actor.id);
     revalidatePath("/admin/users");
   } catch (error) {
@@ -48,7 +49,7 @@ export async function deleteUserAction(id: number) {
   redirect("/admin/users");
 }
 
-function readUser(formData: FormData, requiredPassword: boolean) {
+async function readUser(formData: FormData, requiredPassword: boolean) {
   const password = readSecret(formData, "password");
   const confirm = readSecret(formData, "confirm");
   if (requiredPassword && !password) throw new AppError("user.passwordRequired");
@@ -59,7 +60,7 @@ function readUser(formData: FormData, requiredPassword: boolean) {
     login: readText(formData, "login"),
     email: readText(formData, "email"),
     displayName: readText(formData, "displayName"),
-    role: parseRole(readText(formData, "role")),
+    role: parseRole(readText(formData, "role"), await getRoles()),
     password,
   };
 }

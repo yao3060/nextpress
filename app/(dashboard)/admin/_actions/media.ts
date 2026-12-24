@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { runAction, type ActionState } from "@/lib/action-state";
 import { AppError } from "@/lib/app-error";
 import { deleteMedia, saveMedia } from "@/lib/media";
-import { requireUser } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -14,7 +14,7 @@ export async function uploadMediaAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireUser();
+    const user = await requireCapability("upload_files");
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) throw new AppError("media.required");
     if (file.size > MAX_BYTES) throw new AppError("media.size");
@@ -27,7 +27,7 @@ export async function uploadMediaAction(
 
 export async function deleteMediaAction(id: number) {
   try {
-    await requireUser();
+    await requireCapability("upload_files");
     await deleteMedia(id);
     revalidatePath("/admin/media");
   } catch (error) {

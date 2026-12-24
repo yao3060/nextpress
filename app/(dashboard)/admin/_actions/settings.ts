@@ -5,14 +5,14 @@ import { redirect } from "next/navigation";
 import { runAction, type ActionState } from "@/lib/action-state";
 import { readText } from "@/lib/read-form";
 import { updateSiteSettings } from "@/lib/options";
-import { requireAdmin } from "@/lib/session";
+import { requireCapability } from "@/lib/session";
 
 export async function saveSettingsAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    await requireAdmin();
+    await requireCapability("manage_options");
     await updateSiteSettings({
       blogname: readText(formData, "blogname"),
       blogdescription: readText(formData, "blogdescription"),

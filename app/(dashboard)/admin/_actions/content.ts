@@ -15,9 +15,14 @@ import {
   updateContent,
   type ContentType,
 } from "@/lib/content";
+import { getContent } from "@/lib/content";
 import { readText } from "@/lib/read-form";
-import { requireUser } from "@/lib/session";
+import { requireCapability, requirePostCapability } from "@/lib/session";
 import { setPostTerms } from "@/lib/terms";
+
+function publishCapability(type: ContentType) {
+  return type === "post" ? "publish_posts" : "publish_pages";
+}
 
 export async function createContentAction(
   type: ContentType,
@@ -25,8 +30,10 @@ export async function createContentAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireUser();
-    const created = await createContent(type, readContent(formData, user.id, type));
+    const user = await requireCapability(type === "post" ? "edit_posts" : "edit_pages");
+    const input = readContent(formData, user.id, type);
+    if (input.status === "publish") await requireCapability(publishCapability(type));
+    const created = await createContent(type, input);
     if (type === "post") {
       await setPostTerms(created.id, readTerms(formData));
       await setFeaturedImage(created.id, readFeaturedImage(formData));
@@ -43,8 +50,13 @@ export async function updateContentAction(
   formData: FormData,
 ): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireUser();
-    const updated = await updateContent(id, type, readContent(formData, user.id, type));
+    const existing = await getContent(id, type);
+    const user = await requirePostCapability("edit_post", type, id);
+    const input = readContent(formData, user.id, type);
+    if (input.status === "publish" && existing?.status !== "publish") {
+      await requireCapability(publishCapability(type));
+    }
+    const updated = await updateContent(id, type, input);
     if (type === "post") {
       await setPostTerms(id, readTerms(formData));
       await setFeaturedImage(id, readFeaturedImage(formData));
@@ -56,7 +68,7 @@ export async function updateContentAction(
 
 export async function trashContentAction(type: ContentType, id: number, query: string) {
   try {
-    await requireUser();
+    await requirePostCapability("delete_post", type, id);
     const removed = await trashContent(id, type);
     refreshContent(removed.slug);
   } catch (error) {
@@ -68,7 +80,7 @@ export async function trashContentAction(type: ContentType, id: number, query: s
 
 export async function restoreContentAction(type: ContentType, id: number, query: string) {
   try {
-    await requireUser();
+    await requirePostCapability("edit_post", type, id);
     const restored = await restoreContent(id, type);
     refreshContent(restored.slug);
   } catch (error) {
@@ -80,7 +92,7 @@ export async function restoreContentAction(type: ContentType, id: number, query:
 
 export async function deleteContentAction(type: ContentType, id: number, query: string) {
   try {
-    await requireUser();
+    await requirePostCapability("delete_post", type, id);
     const removed = await deleteContent(id, type);
     refreshContent(removed.slug);
   } catch (error) {

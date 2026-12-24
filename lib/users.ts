@@ -4,24 +4,28 @@ import { insertRow, type Database } from "@/lib/db";
 import { AppError } from "./app-error";
 import { LOCALE_KEY, type Locale, parseLocale } from "./i18n/locale";
 import { hashPassword } from "./password";
+import { getRoles, parseCapabilities, serializeCapabilities, type WpRoleMap } from "./roles";
 import { requestDb } from "./request-db";
 import { slugify } from "./slug";
 import { wpNow } from "./wp-date";
 
-export type UserRole = "administrator" | "editor";
+export type UserRole = string;
 
 export type PublicUser = {
   id: number;
   login: string;
   email: string;
   displayName: string;
+  /** Primary (first) WordPress role, kept for compatibility. */
   role: UserRole | null;
+  roles: UserRole[];
+  /** Per-user capabilities stored alongside roles in {$prefix}capabilities. */
+  capabilities: Record<string, boolean>;
   registered: string;
 };
 
 export type AuthUser = PublicUser & { passwordHash: string };
 
-const ROLE_KEY = "nextpress_role";
 const LOGIN_PATTERN = /^[\p{L}\p{N}_.-]{3,60}$/u;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -33,6 +37,20 @@ type UserInput = {
   password?: string;
 };
 
+type UserRow = {
+  ID: number;
+  user_login: string;
+  user_pass?: string;
+  user_email: string;
+  display_name: string;
+  user_registered: string;
+  capabilities: string | null;
+};
+
+function capabilitiesKey(db: Database) {
+  return `${db.prefix}capabilities`;
+}
+
 export async function countUsers() {
   const db = await requestDb();
   const rows = await db.query<{ count: number }>(
@@ -43,26 +61,23 @@ export async function countUsers() {
 
 export async function listUsers() {
   const db = await requestDb();
-  const rows = await db.query<{
-    ID: number;
-    user_login: string;
-    user_email: string;
-    display_name: string;
-    user_registered: string;
-    role: string | null;
-  }>(
-    `SELECT u."ID", u.user_login, u.user_email, u.display_name, u.user_registered, m.meta_value AS role
-     FROM ${db.tables.users} u
-     LEFT JOIN ${db.tables.usermeta} m ON m.user_id = u."ID" AND m.meta_key = ?
-     ORDER BY u."ID" ASC`,
-    [ROLE_KEY],
-  );
+  const [roles, rows] = await Promise.all([
+    getRoles(),
+    db.query<UserRow>(
+      `SELECT u."ID", u.user_login, u.user_email, u.display_name, u.user_registered, m.meta_value AS capabilities
+       FROM ${db.tables.users} u
+       LEFT JOIN ${db.tables.usermeta} m
+         ON m.user_id = u."ID" AND m.meta_key = ?
+       ORDER BY u."ID" ASC`,
+      [capabilitiesKey(db)],
+    ),
+  ]);
   const seen = new Set<number>();
   const users: PublicUser[] = [];
   for (const row of rows) {
     if (seen.has(row.ID)) continue;
     seen.add(row.ID);
-    users.push(mapUser(row));
+    users.push(mapUser(row, roles));
   }
   return users;
 }
@@ -70,31 +85,38 @@ export async function listUsers() {
 export async function getUser(id: number) {
   const db = await requestDb();
   const row = await findUserRow(db, id);
-  return row ? mapUser(row) : null;
+  return row ? mapUser(row, await getRoles()) : null;
 }
 
 export async function findUserByLogin(login: string) {
   const db = await requestDb();
-  const rows = await db.query<UserRow>(
-    `SELECT u."ID", u.user_login, u.user_pass, u.user_email, u.display_name, u.user_registered, m.meta_value AS role
-     FROM ${db.tables.users} u
-     LEFT JOIN ${db.tables.usermeta} m ON m.user_id = u."ID" AND m.meta_key = ?
-     WHERE LOWER(u.user_login) = LOWER(?)
-     LIMIT 1`,
-    [ROLE_KEY, login.trim()],
-  );
+  const [roles, rows] = await Promise.all([
+    getRoles(),
+    db.query<UserRow>(
+      `SELECT u."ID", u.user_login, u.user_pass, u.user_email, u.display_name, u.user_registered, m.meta_value AS capabilities
+       FROM ${db.tables.users} u
+       LEFT JOIN ${db.tables.usermeta} m
+         ON m.user_id = u."ID" AND m.meta_key = ?
+       WHERE LOWER(u.user_login) = LOWER(?)
+       LIMIT 1`,
+      [capabilitiesKey(db), login.trim()],
+    ),
+  ]);
   const row = rows[0];
   if (!row) return null;
-  return { ...mapUser(row), passwordHash: row.user_pass ?? "" };
+  return { ...mapUser(row, roles), passwordHash: row.user_pass ?? "" };
 }
 
 export async function createUser(input: UserInput & { password: string }) {
   assertProfile(input);
   assertPassword(input.password);
   const db = await requestDb();
+  const roles = await getRoles();
+  parseRole(input.role, roles);
   await assertAvailable(db, input.login, input.email);
   const passwordHash = await hashPassword(input.password);
   const now = wpNow();
+  const capabilities = serializeCapabilities(input.role);
   return db.transaction(async (tx) => {
     const id = await insertRow(
       tx,
@@ -111,7 +133,7 @@ export async function createUser(input: UserInput & { password: string }) {
         input.displayName.trim(),
       ],
     );
-    await setRole(tx, id, input.role);
+    await setCapabilities(tx, id, capabilities);
     return id;
   });
 }
@@ -120,11 +142,13 @@ export async function updateUser(id: number, input: UserInput) {
   assertProfile(input);
   if (input.password) assertPassword(input.password);
   const db = await requestDb();
+  const roles = await getRoles();
+  parseRole(input.role, roles);
   const existing = await findUserRow(db, id);
   if (!existing) throw new AppError("user.missing");
-  const current = mapUser(existing);
-  if (current.role === "administrator" && input.role !== "administrator") {
-    if ((await countAdministrators(db)) <= 1) throw new AppError("user.lastAdmin");
+  const current = mapUser(existing, roles);
+  if (current.roles.includes("administrator") && input.role !== "administrator") {
+    if ((await countAdministrators(db, roles)) <= 1) throw new AppError("user.lastAdmin");
   }
   await assertAvailable(db, input.login, input.email, id);
   await db.execute(
@@ -139,7 +163,7 @@ export async function updateUser(id: number, input: UserInput) {
       id,
     ]);
   }
-  await setRole(db, id, input.role);
+  await setCapabilities(db, id, serializeCapabilities(input.role));
 }
 
 export async function deleteUser(id: number, actorId: number) {
@@ -147,8 +171,9 @@ export async function deleteUser(id: number, actorId: number) {
   const db = await requestDb();
   const existing = await findUserRow(db, id);
   if (!existing) throw new AppError("user.missing");
-  if (mapUser(existing).role === "administrator" && (await countAdministrators(db)) <= 1) {
-    throw new AppError("user.lastAdmin");
+  const roles = await getRoles();
+  if (mapUser(existing, roles).roles.includes("administrator")) {
+    if ((await countAdministrators(db, roles)) <= 1) throw new AppError("user.lastAdmin");
   }
   await db.transaction(async (tx) => {
     await tx.execute(`DELETE FROM ${tx.tables.usermeta} WHERE user_id = ?`, [id]);
@@ -156,40 +181,34 @@ export async function deleteUser(id: number, actorId: number) {
   });
 }
 
-export function parseRole(value: string): UserRole {
-  if (value === "administrator" || value === "editor") return value;
+export function parseRole(value: string, roles: WpRoleMap): UserRole {
+  if (value in roles) return value;
   throw new AppError("user.role");
 }
 
-type UserRow = {
-  ID: number;
-  user_login: string;
-  user_pass?: string;
-  user_email: string;
-  display_name: string;
-  user_registered: string;
-  role: string | null;
-};
-
-function mapUser(row: UserRow): PublicUser {
+function mapUser(row: UserRow, roles: WpRoleMap): PublicUser {
+  const parsed = parseCapabilities(row.capabilities, roles);
   return {
     id: row.ID,
     login: row.user_login,
     email: row.user_email,
     displayName: row.display_name,
-    role: row.role === "administrator" || row.role === "editor" ? row.role : null,
+    role: parsed.roles[0] ?? null,
+    roles: parsed.roles,
+    capabilities: parsed.caps,
     registered: row.user_registered,
   };
 }
 
 async function findUserRow(db: Database, id: number) {
   const rows = await db.query<UserRow>(
-    `SELECT u."ID", u.user_login, u.user_email, u.display_name, u.user_registered, m.meta_value AS role
+    `SELECT u."ID", u.user_login, u.user_email, u.display_name, u.user_registered, m.meta_value AS capabilities
      FROM ${db.tables.users} u
-     LEFT JOIN ${db.tables.usermeta} m ON m.user_id = u."ID" AND m.meta_key = ?
+     LEFT JOIN ${db.tables.usermeta} m
+       ON m.user_id = u."ID" AND m.meta_key = ?
      WHERE u."ID" = ?
      LIMIT 1`,
-    [ROLE_KEY, id],
+    [capabilitiesKey(db), id],
   );
   return rows[0] ?? null;
 }
@@ -207,12 +226,16 @@ async function assertAvailable(db: Database, login: string, email: string, exclu
   if (emailRows.length > 0) throw new AppError("user.emailTaken");
 }
 
-async function countAdministrators(db: Database) {
-  const rows = await db.query<{ count: number }>(
-    `SELECT COUNT(DISTINCT user_id) AS count FROM ${db.tables.usermeta} WHERE meta_key = ? AND meta_value = ?`,
-    [ROLE_KEY, "administrator"],
+async function countAdministrators(db: Database, roles: WpRoleMap) {
+  const rows = await db.query<{ meta_value: string | null }>(
+    `SELECT meta_value FROM ${db.tables.usermeta} WHERE meta_key = ?`,
+    [capabilitiesKey(db)],
   );
-  return Number(rows[0]?.count ?? 0);
+  let count = 0;
+  for (const row of rows) {
+    if (parseCapabilities(row.meta_value, roles).roles.includes("administrator")) count += 1;
+  }
+  return count;
 }
 
 export async function getUserLocale(userId: number) {
@@ -236,14 +259,20 @@ export async function setUserLocale(userId: number, locale: Locale) {
   );
 }
 
-async function setRole(db: Database, userId: number, role: UserRole) {
+/** Replaces {$prefix}capabilities (WordPress's role/capability storage) for a user. */
+async function setCapabilities(db: Database, userId: number, capabilities: string) {
   await db.execute(`DELETE FROM ${db.tables.usermeta} WHERE user_id = ? AND meta_key = ?`, [
     userId,
-    ROLE_KEY,
+    capabilitiesKey(db),
   ]);
+  // Remove the legacy Nextpress-only role key so WordPress data is authoritative.
+  await db.execute(
+    `DELETE FROM ${db.tables.usermeta} WHERE user_id = ? AND meta_key = 'nextpress_role'`,
+    [userId],
+  );
   await db.execute(
     `INSERT INTO ${db.tables.usermeta} (user_id, meta_key, meta_value) VALUES (?, ?, ?)`,
-    [userId, ROLE_KEY, role],
+    [userId, capabilitiesKey(db), capabilities],
   );
 }
 

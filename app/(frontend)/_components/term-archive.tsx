@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { listPublishedPostsByTerm } from "@/lib/content";
+import { countPublishedPostsByTerm, listPublishedPostsByTerm } from "@/lib/content";
 import { getSiteSettings } from "@/lib/options";
 import { findTermBySlug, listTermsByPostIds, type Taxonomy } from "@/lib/terms";
 import { PostList } from "./post-list";
+import { PostPagination, resolvePage } from "./post-pagination";
 
 export async function termArchiveMetadata(
   taxonomy: Taxonomy,
@@ -22,15 +23,22 @@ export async function termArchiveMetadata(
 export function TermArchivePage({
   taxonomy,
   params,
+  searchParams,
   kindLabel,
 }: {
   taxonomy: Taxonomy;
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
   kindLabel: string;
 }) {
   return (
     <Suspense fallback={<p className="text-sm text-zinc-500">正在加载…</p>}>
-      <TermArchive taxonomy={taxonomy} params={params} kindLabel={kindLabel} />
+      <TermArchive
+        taxonomy={taxonomy}
+        params={params}
+        searchParams={searchParams}
+        kindLabel={kindLabel}
+      />
     </Suspense>
   );
 }
@@ -38,18 +46,25 @@ export function TermArchivePage({
 async function TermArchive({
   taxonomy,
   params,
+  searchParams,
   kindLabel,
 }: {
   taxonomy: Taxonomy;
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
   kindLabel: string;
 }) {
-  const { slug } = await params;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const term = await findTermBySlug(taxonomy, slug);
   if (!term) notFound();
   const settings = await getSiteSettings();
-  const posts = await listPublishedPostsByTerm(term.taxonomyId, settings.postsPerPage);
+  const perPage = Math.max(1, settings.postsPerPage);
+  const total = await countPublishedPostsByTerm(term.taxonomyId);
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const page = resolvePage(query.page, totalPages);
+  const posts = await listPublishedPostsByTerm(term.taxonomyId, perPage, (page - 1) * perPage);
   const terms = await listTermsByPostIds(posts.map((post) => post.id));
+  const base = taxonomy === "category" ? "/category" : "/tag";
   return (
     <div>
       <p className="text-sm text-zinc-500">{kindLabel}</p>
@@ -65,6 +80,13 @@ async function TermArchive({
           emptyText={`「${term.name}」下还没有已发布的文章。`}
         />
       </div>
+      <PostPagination
+        page={page}
+        totalPages={totalPages}
+        hrefFor={(target) =>
+          target === 1 ? `${base}/${term.slug}` : `${base}/${term.slug}?page=${target}`
+        }
+      />
     </div>
   );
 }

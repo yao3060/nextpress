@@ -6,15 +6,22 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { getEnv } from "@/lib/env";
+import { getContent, type ContentType } from "./content";
 import { AppError } from "./app-error";
 import { hashPassword, verifyPassword } from "./password";
 import type { Locale } from "./i18n/locale";
+import { effectiveCapabilities, getRoles, userCan, type CapabilityContext } from "./roles";
 import { findUserByLogin, getUser, getUserLocale, type PublicUser, type UserRole } from "./users";
 
 export const SESSION_COOKIE = "nextpress_session";
 const MAX_AGE = 60 * 60 * 24 * 14;
 
-export type SessionUser = PublicUser & { role: UserRole; locale: Locale };
+export type SessionUser = Omit<PublicUser, "capabilities"> & {
+  role: UserRole;
+  /** Effective WordPress capability list (roles + direct caps). */
+  capabilities: string[];
+  locale: Locale;
+};
 
 export const getSession = cache(async (): Promise<SessionUser | null> => {
   await connection();
@@ -23,15 +30,23 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
   const payload = verify(token, Date.now());
   if (!payload) return null;
   const found = await getUser(payload.id);
-  if (!found?.role) return null;
-  return { ...found, role: found.role, locale: await getUserLocale(found.id) };
+  if (!found) return null;
+  const caps = await resolveCapabilities(found.roles, found.capabilities);
+  if (!caps.has("read")) return null;
+  return {
+    ...found,
+    role: found.role ?? "",
+    capabilities: [...caps].sort(),
+    locale: await getUserLocale(found.id),
+  };
 });
 
 export async function login(loginName: string, password: string): Promise<SessionUser> {
   const name = loginName.trim();
   if (!name || !password) throw new AppError("auth.required");
   const user = await findUserByLogin(name);
-  if (!user?.role) {
+  const caps = user ? await resolveCapabilities(user.roles, user.capabilities) : new Set<string>();
+  if (!user || !caps.has("read")) {
     await hashPassword(password);
     throw new AppError("auth.invalid");
   }
@@ -43,7 +58,9 @@ export async function login(loginName: string, password: string): Promise<Sessio
     login: user.login,
     email: user.email,
     displayName: user.displayName,
-    role: user.role,
+    role: user.role ?? "",
+    roles: user.roles,
+    capabilities: [...caps].sort(),
     registered: user.registered,
     locale: await getUserLocale(user.id),
   };
@@ -73,10 +90,48 @@ export async function requireUser() {
   return user;
 }
 
-export async function requireAdmin() {
+/** WordPress current_user_can() equivalent for the signed-in session. */
+export function can(
+  user: SessionUser,
+  capability: string,
+  context?: Omit<CapabilityContext, "userId">,
+): boolean {
+  return userCan(new Set(user.capabilities), capability, { ...context, userId: user.id });
+}
+
+export async function requireCapability(
+  capability: string,
+  context?: Omit<CapabilityContext, "userId">,
+) {
   const user = await requireUser();
-  if (user.role !== "administrator") redirect("/admin");
+  if (!can(user, capability, context)) redirect("/admin");
   return user;
+}
+
+/** WordPress map_meta_cap() check for a specific post or page. */
+export async function requirePostCapability(
+  capability: "edit_post" | "delete_post" | "publish_post",
+  type: ContentType,
+  id: number,
+) {
+  const user = await requireUser();
+  const post = await getContent(id, type);
+  if (
+    !post ||
+    !can(user, capability, { post: { authorId: post.authorId, status: post.status, type } })
+  ) {
+    redirect("/admin");
+  }
+  return user;
+}
+
+/** Backward-compatible alias: WordPress "manage_options" is the administrator capability. */
+export async function requireAdmin() {
+  return requireCapability("manage_options");
+}
+
+async function resolveCapabilities(roles: string[], directCaps: Record<string, boolean>) {
+  return effectiveCapabilities(roles, directCaps, await getRoles());
 }
 
 function sign(body: string) {

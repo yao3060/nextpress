@@ -1,8 +1,9 @@
 import { getEnv } from "../env";
+import { serializeWpRoles } from "../wp-roles-data";
 import { getDb } from "./client";
 import { migrationsTableStatement, schemaStatements } from "./ddl";
 
-const MIGRATIONS = ["001_wordpress_schema", "002_default_options"] as const;
+const MIGRATIONS = ["001_wordpress_schema", "002_default_options", "003_wordpress_roles"] as const;
 
 export async function migrate() {
   const env = getEnv();
@@ -17,7 +18,9 @@ export async function migrate() {
     const statements =
       name === "001_wordpress_schema"
         ? schemaStatements(env.driver, env.tablePrefix)
-        : seedStatements(db.tables.options);
+        : name === "003_wordpress_roles"
+          ? roleSeedStatements(db.tables.options, env.tablePrefix)
+          : seedStatements(db.tables.options);
     await db.transaction(async (tx) => {
       for (const statement of statements) {
         if (typeof statement === "string") await tx.execute(statement);
@@ -54,5 +57,19 @@ function seedStatements(optionsTable: string) {
 SELECT ?, ?, ?
 WHERE NOT EXISTS (SELECT 1 FROM ${optionsTable} WHERE option_name = ?)`,
     params: [name, value, autoload, name],
+  }));
+}
+
+/** Mirrors WordPress's wp_user_roles option and default_role setting. */
+function roleSeedStatements(optionsTable: string, prefix: string) {
+  const options: Array<[string, string]> = [
+    [`${prefix}user_roles`, serializeWpRoles()],
+    ["default_role", "subscriber"],
+  ];
+  return options.map(([name, value]) => ({
+    sql: `INSERT INTO ${optionsTable} (option_name, option_value, autoload)
+SELECT ?, ?, 'yes'
+WHERE NOT EXISTS (SELECT 1 FROM ${optionsTable} WHERE option_name = ?)`,
+    params: [name, value, name],
   }));
 }

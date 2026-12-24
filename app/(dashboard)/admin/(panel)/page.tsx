@@ -5,6 +5,7 @@ import { getAdminMessages } from "@/lib/i18n/admin";
 import { zhCN } from "@/lib/i18n/messages";
 import { countMedia } from "@/lib/media";
 import { getSiteSettings } from "@/lib/options";
+import { can, requireUser } from "@/lib/session";
 import { countUsers } from "@/lib/users";
 import { linkClass, postbox } from "../_components/styles";
 
@@ -21,6 +22,7 @@ export default function AdminHomePage() {
 }
 
 async function Overview() {
+  const session = await requireUser();
   const [settings, messages, posts, pages, media, users] = await Promise.all([
     getSiteSettings(),
     getAdminMessages(),
@@ -30,11 +32,19 @@ async function Overview() {
     countUsers(),
   ]);
   const cards = [
-    { href: "/admin/posts", label: messages.nav.posts, value: posts },
-    { href: "/admin/pages", label: messages.nav.pages, value: pages },
-    { href: "/admin/media", label: messages.nav.media, value: media },
-    { href: "/admin/users", label: messages.nav.users, value: users },
-  ];
+    can(session, "edit_posts")
+      ? { href: "/admin/posts", label: messages.nav.posts, value: posts }
+      : null,
+    can(session, "edit_pages")
+      ? { href: "/admin/pages", label: messages.nav.pages, value: pages }
+      : null,
+    can(session, "upload_files")
+      ? { href: "/admin/media", label: messages.nav.media, value: media }
+      : null,
+    can(session, "list_users")
+      ? { href: "/admin/users", label: messages.nav.users, value: users }
+      : null,
+  ].filter((card): card is { href: string; label: string; value: number } => card !== null);
   return (
     <div>
       <h1 className="mb-4 text-[23px] font-normal leading-tight text-wp-heading">
