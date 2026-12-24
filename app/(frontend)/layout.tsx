@@ -11,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s · ${settings.blogname}`,
     },
     description: settings.blogdescription || settings.blogname,
+    icons: settings.iconUrl ? { icon: settings.iconUrl } : undefined,
   };
 }
 
