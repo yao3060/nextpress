@@ -109,6 +109,8 @@ function listTarget(type: ContentType, query: string, patch: Record<string, stri
   if (status && (CONTENT_FILTERS as readonly string[]).includes(status)) next.set("status", status);
   const search = current.get("s");
   if (search) next.set("s", search);
+  const category = current.get("category");
+  if (category && /^\d+$/.test(category)) next.set("category", category);
   for (const [key, value] of Object.entries(patch)) next.set(key, value);
   return `${base(type)}?${next}`;
 }

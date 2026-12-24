@@ -13,6 +13,9 @@ export const inputClass =
 export const searchInput =
   "h-8 w-56 rounded border border-[#8c8f94] bg-white px-2 text-[13px] text-wp-heading outline-none focus:border-wp-blue focus:shadow-[0_0_0_1px_#2271b1]";
 
+export const filterSelect =
+  "h-8 w-40 rounded border border-[#8c8f94] bg-white px-2 text-[13px] text-wp-heading outline-none focus:border-wp-blue focus:shadow-[0_0_0_1px_#2271b1]";
+
 export const filterBar =
   "mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-wp-border pb-2";
 

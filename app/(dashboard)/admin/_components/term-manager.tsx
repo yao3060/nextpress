@@ -47,7 +47,7 @@ export async function TermManager({
               <tr>
                 <th className={listHeadCell}>{messages.terms.name}</th>
                 <th className={listHeadCell}>{messages.terms.description}</th>
-                <th className={listHeadCell}>{messages.terms.slug}</th>
+                <th className={`${listHeadCell} max-w-[200px]`}>{messages.terms.slug}</th>
                 <th className={`${listHeadCell} text-right`}>{messages.terms.count}</th>
               </tr>
             </thead>
@@ -85,7 +85,7 @@ export async function TermManager({
                       "—"
                     )}
                   </td>
-                  <td className={listCell}>{term.slug}</td>
+                  <td className={`${listCell} max-w-[200px] break-all`}>{term.slug}</td>
                   <td className={`${listCell} text-right`}>{term.count}</td>
                 </tr>
               ))}

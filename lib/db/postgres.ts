@@ -1,46 +1,52 @@
-import postgres from "postgres";
+import { neon, Pool, types } from "@neondatabase/serverless";
+import type { CustomTypesConfig } from "@neondatabase/serverless";
 import type { Database } from "./sql";
 import { sqlParams, tableNames, toPostgresPlaceholders } from "./sql";
 
-const bigintAsNumber = {
-  from: 20,
-  to: 20,
-  parse: (value: string) => Number(value),
-  serialize: (value: number) => String(value),
+const rawDateOids = new Set([1082, 1114, 1184]);
+
+const customTypes: CustomTypesConfig = {
+  getTypeParser(id, format) {
+    if (id === 20) return (value: string) => Number(value);
+    if (rawDateOids.has(id)) return (value: string) => value;
+    return types.getTypeParser(id, format);
+  },
 };
 
-const rawDateString = {
-  from: [1082, 1114, 1184],
-  parse: (value: string) => value,
-};
-
-type QueryClient = {
-  unsafe(
-    query: string,
-    parameters?: (string | number | boolean | null)[],
-  ): Promise<Record<string, unknown>[]>;
-  begin<T>(fn: (tx: QueryClient) => Promise<T>): Promise<T>;
-  end(options?: { timeout?: number }): Promise<void>;
-};
+type QueryRunner = (
+  statement: string,
+  params: readonly unknown[],
+) => Promise<Record<string, unknown>[]>;
 
 export function openPostgres(databaseUrl: string, prefix: string): Database {
-  const pooled = /neon\.tech|-pooler/i.test(databaseUrl);
-  const needsSsl = pooled || /sslmode=require/i.test(databaseUrl);
-  const sql = postgres(databaseUrl, {
-    max: 10,
-    idle_timeout: 20,
-    connect_timeout: 15,
-    prepare: !pooled,
-    onnotice: () => {},
-    connection: { application_name: "nextpress" },
-    ...(needsSsl ? { ssl: "require" as const } : {}),
-    types: { bigint: bigintAsNumber, rawDate: rawDateString },
-  });
-  return createClient(sql as unknown as QueryClient, prefix, true);
-}
+  const sql = neon(databaseUrl);
+  let pool: Pool | undefined;
 
-function createClient(sql: QueryClient, prefix: string, closable: boolean): Database {
-  return {
+  const getPool = () => {
+    if (!pool) {
+      pool = new Pool({
+        connectionString: databaseUrl,
+        max: 10,
+        idleTimeoutMillis: 20_000,
+        connectionTimeoutMillis: 15_000,
+        application_name: "nextpress",
+        types: customTypes,
+      });
+      pool.on("error", (error: Error) => {
+        console.error("postgres pool error", error);
+      });
+    }
+    return pool;
+  };
+
+  const queryViaHttp: QueryRunner = async (statement, params) => {
+    const rows = await sql.query(toPostgresPlaceholders(statement), sqlParams(params), {
+      types: customTypes,
+    });
+    return rows as Record<string, unknown>[];
+  };
+
+  const createClient = (run: QueryRunner, closable: boolean): Database => ({
     driver: "postgres",
     prefix,
     tables: tableNames(prefix),
@@ -48,17 +54,39 @@ function createClient(sql: QueryClient, prefix: string, closable: boolean): Data
       statement: string,
       params: readonly unknown[] = [],
     ) {
-      const rows = await sql.unsafe(toPostgresPlaceholders(statement), sqlParams(params));
-      return rows as T[];
+      return (await run(statement, params)) as T[];
     },
     async execute(statement, params = []) {
-      await sql.unsafe(toPostgresPlaceholders(statement), sqlParams(params));
+      await run(statement, params);
     },
-    transaction(fn) {
-      return sql.begin((tx) => fn(createClient(tx, prefix, false)));
+    async transaction(fn) {
+      const client = await getPool().connect();
+      try {
+        await client.query("BEGIN");
+        const tx = createClient(
+          async (statement, params) =>
+            (await client.query(toPostgresPlaceholders(statement), sqlParams(params))).rows,
+          false,
+        );
+        const result = await fn(tx);
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        try {
+          await client.query("ROLLBACK");
+        } catch {}
+        throw error;
+      } finally {
+        client.release();
+      }
     },
     async close() {
-      if (closable) await sql.end({ timeout: 5 });
+      if (!closable || !pool) return;
+      const current = pool;
+      pool = undefined;
+      await current.end();
     },
-  };
+  });
+
+  return createClient(queryViaHttp, true);
 }

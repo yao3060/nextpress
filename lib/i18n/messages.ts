@@ -183,7 +183,10 @@ export type Messages = {
   };
   filters: {
     all: string;
+    allCategories: string;
+    category: string;
     draft: string;
+    filterButton: string;
     mine: string;
     published: string;
     searchButton: string;
@@ -424,7 +427,10 @@ export const zhCN: Messages = {
   },
   filters: {
     all: "全部",
+    allCategories: "全部分类",
+    category: "分类",
     draft: "草稿",
+    filterButton: "筛选",
     mine: "我的",
     published: "已发布",
     searchButton: "搜索{name}",
@@ -717,7 +723,10 @@ const en: Messages = {
   },
   filters: {
     all: "All",
+    allCategories: "All categories",
+    category: "Category",
     draft: "Drafts",
+    filterButton: "Filter",
     mine: "Mine",
     published: "Published",
     searchButton: "Search {name}",

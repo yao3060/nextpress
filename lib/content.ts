@@ -71,50 +71,75 @@ export function parseContentFilter(value: string | undefined): ContentFilter {
 
 export async function listContent(
   type: ContentType,
-  options: { filter?: ContentFilter; search?: string; authorId?: number } = {},
+  options: {
+    filter?: ContentFilter;
+    search?: string;
+    authorId?: number;
+    categoryId?: number;
+  } = {},
 ) {
   const db = await requestDb();
   const filter = options.filter ?? "all";
   const search = options.search?.trim() ?? "";
-  const conditions = ["post_type = ?"];
+  const conditions = ["p.post_type = ?"];
   const params: (string | number)[] = [type];
 
   if (filter === "mine") {
-    conditions.push("post_status <> 'trash'", "post_author = ?");
+    conditions.push("p.post_status <> 'trash'", "p.post_author = ?");
     params.push(options.authorId ?? 0);
   } else if (filter === "publish" || filter === "draft" || filter === "trash") {
-    conditions.push("post_status = ?");
+    conditions.push("p.post_status = ?");
     params.push(filter);
   } else {
-    conditions.push("post_status <> 'trash'");
+    conditions.push("p.post_status <> 'trash'");
   }
 
   if (search) {
     const term = `%${escapeLike(search)}%`;
     conditions.push(
-      `(LOWER(post_title) LIKE LOWER(?) ESCAPE '\\'
-        OR LOWER(post_content) LIKE LOWER(?) ESCAPE '\\'
-        OR LOWER(post_excerpt) LIKE LOWER(?) ESCAPE '\\')`,
+      `(LOWER(p.post_title) LIKE LOWER(?) ESCAPE '\\'
+        OR LOWER(p.post_content) LIKE LOWER(?) ESCAPE '\\'
+        OR LOWER(p.post_excerpt) LIKE LOWER(?) ESCAPE '\\')`,
     );
     params.push(term, term, term);
   }
 
+  if (options.categoryId) {
+    conditions.push(categoryCondition(db, "p"));
+    params.push(options.categoryId);
+  }
+
   const rows = await db.query<Omit<ContentSummary, "parentId"> & { parentid: number }>(
-    `SELECT "ID" AS id, post_title AS title, post_name AS slug, post_status AS status,
-            post_date AS date, post_author AS authorid, post_parent AS parentid
-     FROM ${db.tables.posts}
+    `SELECT p."ID" AS id, p.post_title AS title, p.post_name AS slug, p.post_status AS status,
+            p.post_date AS date, p.post_author AS authorid, p.post_parent AS parentid
+     FROM ${db.tables.posts} p
      WHERE ${conditions.join(" AND ")}
-     ORDER BY post_modified DESC, "ID" DESC`,
+     ORDER BY p.post_modified DESC, p."ID" DESC`,
     params,
   );
   return rows.map((row) => ({ ...row, parentId: row.parentid }));
 }
 
+function categoryCondition(db: Awaited<ReturnType<typeof requestDb>>, alias: string) {
+  return `EXISTS (
+    SELECT 1 FROM ${db.tables.termRelationships} r
+    JOIN ${db.tables.termTaxonomy} tt ON tt.term_taxonomy_id = r.term_taxonomy_id
+    WHERE r.object_id = ${alias}."ID" AND r.term_taxonomy_id = ? AND tt.taxonomy = 'category'
+  )`;
+}
+
 export async function countContentViews(
   type: ContentType,
   authorId: number,
+  categoryId?: number,
 ): Promise<ContentCounts> {
   const db = await requestDb();
+  const params: (string | number)[] = [authorId, type];
+  let categoryFilter = "";
+  if (categoryId) {
+    categoryFilter = `AND ${categoryCondition(db, "p")}`;
+    params.push(categoryId);
+  }
   const rows = await db.query<{
     allcount: number;
     minecount: number;
@@ -123,14 +148,14 @@ export async function countContentViews(
     trashcount: number;
   }>(
     `SELECT
-       COALESCE(SUM(CASE WHEN post_status <> 'trash' THEN 1 ELSE 0 END), 0) AS allcount,
-       COALESCE(SUM(CASE WHEN post_status <> 'trash' AND post_author = ? THEN 1 ELSE 0 END), 0) AS minecount,
-       COALESCE(SUM(CASE WHEN post_status = 'publish' THEN 1 ELSE 0 END), 0) AS publishcount,
-       COALESCE(SUM(CASE WHEN post_status = 'draft' THEN 1 ELSE 0 END), 0) AS draftcount,
-       COALESCE(SUM(CASE WHEN post_status = 'trash' THEN 1 ELSE 0 END), 0) AS trashcount
-     FROM ${db.tables.posts}
-     WHERE post_type = ?`,
-    [authorId, type],
+       COALESCE(SUM(CASE WHEN p.post_status <> 'trash' THEN 1 ELSE 0 END), 0) AS allcount,
+       COALESCE(SUM(CASE WHEN p.post_status <> 'trash' AND p.post_author = ? THEN 1 ELSE 0 END), 0) AS minecount,
+       COALESCE(SUM(CASE WHEN p.post_status = 'publish' THEN 1 ELSE 0 END), 0) AS publishcount,
+       COALESCE(SUM(CASE WHEN p.post_status = 'draft' THEN 1 ELSE 0 END), 0) AS draftcount,
+       COALESCE(SUM(CASE WHEN p.post_status = 'trash' THEN 1 ELSE 0 END), 0) AS trashcount
+     FROM ${db.tables.posts} p
+     WHERE p.post_type = ? ${categoryFilter}`,
+    params,
   );
   const row = rows[0];
   return {

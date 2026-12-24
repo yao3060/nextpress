@@ -10,7 +10,7 @@ import {
   type ContentFilter,
   type ContentType,
 } from "@/lib/content";
-import { listTermsByPostIds } from "@/lib/terms";
+import { listTerms, listTermsByPostIds } from "@/lib/terms";
 import { getAdminMessages } from "@/lib/i18n/admin";
 import { getSiteSettings } from "@/lib/options";
 import { getSession } from "@/lib/session";
@@ -23,6 +23,7 @@ import { contentPath } from "./labels";
 import { Notice, PageHeader } from "./page-header";
 import {
   filterBar,
+  filterSelect,
   filterTab,
   filterTabActive,
   filterTabs,
@@ -48,15 +49,20 @@ export async function ContentList({
   const query = await searchParams;
   const filter = parseContentFilter(queryValue(query.status));
   const search = queryValue(query.s)?.trim() ?? "";
-  const [session, messages, settings] = await Promise.all([
+  const [session, messages, settings, categoryData] = await Promise.all([
     getSession(),
     getAdminMessages(),
     getSiteSettings(),
+    type === "post" ? listTerms("category") : Promise.resolve(null),
   ]);
+  const categories = categoryData?.terms ?? [];
+  const requestedCategory = Number(queryValue(query.category));
+  const category = categories.find((term) => term.taxonomyId === requestedCategory) ?? null;
+  const categoryId = category?.taxonomyId;
   const authorId = session?.id ?? 0;
   const [items, counts, pagePaths] = await Promise.all([
-    listContent(type, { filter, search, authorId }),
-    countContentViews(type, authorId),
+    listContent(type, { filter, search, authorId, categoryId }),
+    countContentViews(type, authorId, categoryId),
     type === "page" ? listPagePaths() : Promise.resolve(new Map<number, string>()),
   ]);
   const terms = type === "post" ? await listTermsByPostIds(items.map((item) => item.id)) : null;
@@ -67,11 +73,13 @@ export async function ContentList({
   const currentQuery = new URLSearchParams();
   currentQuery.set("status", filter);
   if (search) currentQuery.set("s", search);
+  if (categoryId) currentQuery.set("category", String(categoryId));
   const listQuery = currentQuery.toString();
   const tabHref = (view: ContentFilter) => {
     const params = new URLSearchParams();
     params.set("status", view);
     if (search) params.set("s", search);
+    if (categoryId) params.set("category", String(categoryId));
     return `${href}?${params}`;
   };
   const rowActionClass = `${linkClass} text-[13px]`;
@@ -100,20 +108,45 @@ export async function ContentList({
             </Link>
           ))}
         </nav>
-        <Form action={href} className={searchForm}>
-          <input type="hidden" name="status" value={filter} />
-          <input
-            className={searchInput}
-            type="search"
-            name="s"
-            defaultValue={search}
-            placeholder={fill(messages.filters.searchPlaceholder, noun)}
-            aria-label={fill(messages.filters.searchPlaceholder, noun)}
-          />
-          <button type="submit" className={secondaryButton}>
-            {fill(messages.filters.searchButton, noun)}
-          </button>
-        </Form>
+        <div className="flex flex-wrap items-center gap-2">
+          {type === "post" ? (
+            <Form action={href} className={searchForm}>
+              <input type="hidden" name="status" value={filter} />
+              {search ? <input type="hidden" name="s" value={search} /> : null}
+              <select
+                name="category"
+                className={filterSelect}
+                defaultValue={categoryId ? String(categoryId) : ""}
+                aria-label={messages.filters.category}
+              >
+                <option value="">{messages.filters.allCategories}</option>
+                {categories.map((term) => (
+                  <option key={term.taxonomyId} value={term.taxonomyId}>
+                    {term.name}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className={secondaryButton}>
+                {messages.filters.filterButton}
+              </button>
+            </Form>
+          ) : null}
+          <Form action={href} className={searchForm}>
+            <input type="hidden" name="status" value={filter} />
+            {categoryId ? <input type="hidden" name="category" value={categoryId} /> : null}
+            <input
+              className={searchInput}
+              type="search"
+              name="s"
+              defaultValue={search}
+              placeholder={fill(messages.filters.searchPlaceholder, noun)}
+              aria-label={fill(messages.filters.searchPlaceholder, noun)}
+            />
+            <button type="submit" className={secondaryButton}>
+              {fill(messages.filters.searchButton, noun)}
+            </button>
+          </Form>
+        </div>
       </div>
       {items.length === 0 ? (
         <p className={muted}>{fill(messages.common.noResultsNamed, noun)}</p>
