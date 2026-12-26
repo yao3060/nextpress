@@ -11,6 +11,7 @@ export function EditorForm({
   action,
   submitLabel,
   publishTitle,
+  top,
   main,
   publishFields,
   extra,
@@ -21,6 +22,7 @@ export function EditorForm({
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
   publishTitle: string;
+  top?: React.ReactNode;
   main: React.ReactNode;
   publishFields: React.ReactNode;
   extra?: React.ReactNode;
@@ -59,11 +61,12 @@ export function EditorForm({
 
   return (
     <form action={formAction} className="contents">
-      <div className="grid min-w-0 gap-4 *:min-w-0 lg:col-start-1 lg:row-start-1">
+      {top ? <div className="min-w-0 lg:col-span-2">{top}</div> : null}
+      <div className="grid min-w-0 gap-4 *:min-w-0 lg:col-start-1">
         {state?.error ? <p className={noticeError}>{state.error}</p> : null}
         {main}
       </div>
-      <aside className="grid content-start gap-4 lg:col-start-2 lg:row-start-1">
+      <aside className="grid content-start gap-4 lg:col-start-2">
         <MetaBox title={publishTitle}>
           {publishFields}
           {deleteError ? <p className="text-[13px] text-wp-danger">{deleteError}</p> : null}

@@ -23,6 +23,7 @@
     "@lexical/selection": "^0.54.0",
     "@lexical/utils": "^0.54.0",
     "@neondatabase/serverless": "^1.2.2",
+    "@puckeditor/core": "^0.24.3",
     "@tinymce/tinymce-react": "^6.3.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

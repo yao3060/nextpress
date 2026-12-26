@@ -1,6 +1,8 @@
+import { Render, type Data } from "@puckeditor/core";
 import Link from "next/link";
-import type { ContentEntry } from "@/lib/content";
+import { getPageBlocks, type ContentEntry } from "@/lib/content";
 import { getSiteSettings } from "@/lib/options";
+import { puckConfig } from "@/lib/puck-config";
 import { termPath } from "@/lib/slug";
 import { listTermsByPostIds } from "@/lib/terms";
 import { formatStoredDate } from "@/lib/wp-date";
@@ -9,6 +11,7 @@ import { ArticleBody } from "./article-body";
 export async function EntryView({ entry }: { entry: ContentEntry }) {
   const settings = await getSiteSettings();
   const terms = entry.type === "post" ? (await listTermsByPostIds([entry.id])).get(entry.id) : null;
+  const blocks = entry.type === "page" ? await getPageBlocks(entry.id) : null;
   return (
     <article>
       <h1 className="text-3xl font-semibold tracking-tight">{entry.title}</h1>
@@ -44,7 +47,11 @@ export async function EntryView({ entry }: { entry: ContentEntry }) {
           ) : null}
         </p>
       ) : null}
-      <ArticleBody content={entry.content} />
+      {blocks ? (
+        <Render config={puckConfig} data={blocks as unknown as Data} />
+      ) : (
+        <ArticleBody content={entry.content} />
+      )}
     </article>
   );
 }

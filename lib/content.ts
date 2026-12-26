@@ -9,6 +9,7 @@ import { removeObjectTerms } from "./terms";
 import { requestDb } from "./request-db";
 import { canonicalSlug, isReservedSlug, isValidSlug, slugVariants, slugify } from "./slug";
 import { getSiteSettings } from "./options";
+import { parsePageBlocks, type PageBlocks } from "./puck-config";
 import { wpNow } from "./wp-date";
 
 export type ContentType = "post" | "page";
@@ -61,6 +62,7 @@ const selectEntry = `p."ID" AS id, p.post_title AS title, p.post_name AS slug, p
 
 const TRASH_STATUS_META = "_wp_trash_meta_status";
 const THUMBNAIL_META = "_thumbnail_id";
+const BLOCKS_META = "blocks";
 
 function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
@@ -245,6 +247,32 @@ export async function setFeaturedImage(postId: number, attachmentId: number | nu
       await tx.execute(
         `INSERT INTO ${tx.tables.postmeta} (post_id, meta_key, meta_value) VALUES (?, ?, ?)`,
         [postId, THUMBNAIL_META, String(attachmentId)],
+      );
+    }
+  });
+}
+
+export async function getPageBlocks(postId: number): Promise<PageBlocks | null> {
+  const db = await requestDb();
+  const rows = await db.query<{ meta_value: string | null }>(
+    `SELECT meta_value FROM ${db.tables.postmeta}
+     WHERE post_id = ? AND meta_key = ? LIMIT 1`,
+    [postId, BLOCKS_META],
+  );
+  return parsePageBlocks(rows[0]?.meta_value ?? "");
+}
+
+export async function setPageBlocks(postId: number, blocks: PageBlocks | null) {
+  const db = await requestDb();
+  await db.transaction(async (tx) => {
+    await tx.execute(`DELETE FROM ${tx.tables.postmeta} WHERE post_id = ? AND meta_key = ?`, [
+      postId,
+      BLOCKS_META,
+    ]);
+    if (blocks) {
+      await tx.execute(
+        `INSERT INTO ${tx.tables.postmeta} (post_id, meta_key, meta_value) VALUES (?, ?, ?)`,
+        [postId, BLOCKS_META, JSON.stringify(blocks)],
       );
     }
   });

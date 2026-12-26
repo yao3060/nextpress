@@ -11,11 +11,13 @@ import {
   deleteContent,
   restoreContent,
   setFeaturedImage,
+  setPageBlocks,
   trashContent,
   updateContent,
   type ContentType,
 } from "@/lib/content";
 import { getContent } from "@/lib/content";
+import { parsePageBlocks } from "@/lib/puck-config";
 import { readText } from "@/lib/read-form";
 import { requireCapability, requirePostCapability } from "@/lib/session";
 import { setPostTerms } from "@/lib/terms";
@@ -39,6 +41,8 @@ export async function createContentAction(
     if (type === "post") {
       await setPostTerms(created.id, readTerms(formData));
       await setFeaturedImage(created.id, readFeaturedImage(formData));
+    } else {
+      await setPageBlocks(created.id, readBlocks(formData));
     }
     refreshContent(created.slug);
     redirect(`${base(type)}/${created.id}`);
@@ -63,6 +67,8 @@ export async function updateContentAction(
     if (type === "post") {
       await setPostTerms(id, readTerms(formData));
       await setFeaturedImage(id, readFeaturedImage(formData));
+    } else {
+      await setPageBlocks(id, readBlocks(formData));
     }
     refreshContent(updated.slug, updated.previousSlug);
     redirect(`${base(type)}/${id}?saved=1`);
@@ -151,6 +157,10 @@ function readParent(formData: FormData, type: ContentType) {
   if (type !== "page") return 0;
   const id = Number(readText(formData, "parent_id"));
   return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
+function readBlocks(formData: FormData) {
+  return parsePageBlocks(readText(formData, "blocks"));
 }
 
 function readFeaturedImage(formData: FormData) {

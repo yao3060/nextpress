@@ -1,6 +1,7 @@
 import { updateContentAction, createContentAction } from "../_actions/content";
 import {
   getFeaturedImageId,
+  getPageBlocks,
   getPagePath,
   listPageOptions,
   type ContentEntry,
@@ -19,6 +20,7 @@ import { SelectField, TextArea, TextField } from "./fields";
 import { Notice, PageHeader } from "./page-header";
 import { PageParentField } from "./page-parent-field";
 import { PostTermsFields } from "./post-terms";
+import { PuckField } from "./puck-field";
 import { TinyMceField } from "./tinymce-field";
 import { muted } from "./styles";
 
@@ -44,6 +46,7 @@ export async function ContentEditor({
   const featuredUrl = media.find((entry) => entry.id === featuredId)?.url ?? "";
   const pages = type === "page" ? await listPageOptions() : [];
   const pagePath = type === "page" && item ? await getPagePath(item.id) : "";
+  const blocks = type === "page" && item ? await getPageBlocks(item.id) : null;
   const noun = type === "post" ? messages.content.post : messages.content.page;
   const action = item
     ? updateContentAction.bind(null, type, item.id)
@@ -59,6 +62,11 @@ export async function ContentEditor({
           action={action}
           submitLabel={item ? messages.common.save : messages.common.create}
           publishTitle={messages.content.publishBox}
+          top={
+            type === "page" ? (
+              <PuckField name="blocks" label={messages.content.blocks} initialData={blocks} />
+            ) : null
+          }
           main={
             <>
               <TextField

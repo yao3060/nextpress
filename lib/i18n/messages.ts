@@ -138,6 +138,7 @@ export type Messages = {
     alt: string;
     body: string;
     bold: string;
+    blocks: string;
     deletePermanently: string;
     deleted: string;
     draft: string;
@@ -399,6 +400,7 @@ export const zhCN: Messages = {
     alt: "替代文本",
     body: "正文",
     bold: "加粗",
+    blocks: "页面区块（Puck）",
     deletePermanently: "永久删除",
     deleted: "已永久删除{name}。",
     draft: "草稿",
@@ -712,6 +714,7 @@ const en: Messages = {
     alt: "Alt text",
     body: "Content",
     bold: "Bold",
+    blocks: "Page blocks (Puck)",
     deletePermanently: "Delete permanently",
     deleted: "{name} deleted permanently.",
     draft: "Draft",
