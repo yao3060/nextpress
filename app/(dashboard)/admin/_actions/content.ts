@@ -19,6 +19,7 @@ import { getContent } from "@/lib/content";
 import { readText } from "@/lib/read-form";
 import { requireCapability, requirePostCapability } from "@/lib/session";
 import { setPostTerms } from "@/lib/terms";
+import { listUsers } from "@/lib/users";
 
 function publishCapability(type: ContentType) {
   return type === "post" ? "publish_posts" : "publish_pages";
@@ -31,7 +32,8 @@ export async function createContentAction(
 ): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireCapability(type === "post" ? "edit_posts" : "edit_pages");
-    const input = readContent(formData, user.id, type);
+    const authorIds = await resolveAuthorIds(user.capabilities, user.id, type);
+    const input = readContent(formData, user.id, type, authorIds);
     if (input.status === "publish") await requireCapability(publishCapability(type));
     const created = await createContent(type, input);
     if (type === "post") {
@@ -52,7 +54,8 @@ export async function updateContentAction(
   return runAction(async () => {
     const existing = await getContent(id, type);
     const user = await requirePostCapability("edit_post", type, id);
-    const input = readContent(formData, user.id, type);
+    const authorIds = await resolveAuthorIds(user.capabilities, user.id, type);
+    const input = readContent(formData, user.id, type, authorIds);
     if (input.status === "publish" && existing?.status !== "publish") {
       await requireCapability(publishCapability(type));
     }
@@ -115,14 +118,31 @@ function listTarget(type: ContentType, query: string, patch: Record<string, stri
   return `${base(type)}?${next}`;
 }
 
-function readContent(formData: FormData, authorId: number, type: ContentType) {
+async function resolveAuthorIds(
+  capabilities: readonly string[],
+  userId: number,
+  type: ContentType,
+) {
+  const canAssign = capabilities.includes(
+    type === "post" ? "edit_others_posts" : "edit_others_pages",
+  );
+  return canAssign ? (await listUsers()).map((entry) => entry.id) : [userId];
+}
+
+function readContent(
+  formData: FormData,
+  authorId: number,
+  type: ContentType,
+  allowedAuthors: readonly number[],
+) {
+  const selectedAuthorId = Number(readText(formData, "author_id"));
   return {
     title: readText(formData, "title"),
     slug: readText(formData, "slug"),
     content: readText(formData, "content"),
     excerpt: readText(formData, "excerpt"),
     status: readText(formData, "status"),
-    authorId,
+    authorId: allowedAuthors.includes(selectedAuthorId) ? selectedAuthorId : authorId,
     parentId: readParent(formData, type),
   };
 }

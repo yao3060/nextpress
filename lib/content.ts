@@ -45,10 +45,13 @@ export type ContentInput = {
   parentId: number;
 };
 
-type ContentEntryRow = Omit<ContentEntry, "parentId"> & { parentid: number };
+type ContentEntryRow = Omit<ContentEntry, "authorId" | "parentId"> & {
+  authorid: number;
+  parentid: number;
+};
 
 function withParentId(row: ContentEntryRow): ContentEntry {
-  return { ...row, parentId: row.parentid };
+  return { ...row, authorId: Number(row.authorid), parentId: Number(row.parentid) };
 }
 
 const selectEntry = `p."ID" AS id, p.post_title AS title, p.post_name AS slug, p.post_status AS status,
@@ -109,15 +112,27 @@ export async function listContent(
     params.push(options.categoryId);
   }
 
-  const rows = await db.query<Omit<ContentSummary, "parentId"> & { parentid: number }>(
+  const rows = await db.query<
+    Omit<ContentSummary, "authorId" | "parentId"> & {
+      authorid: number;
+      parentid: number;
+      author: string;
+    }
+  >(
     `SELECT p."ID" AS id, p.post_title AS title, p.post_name AS slug, p.post_status AS status,
-            p.post_date AS date, p.post_author AS authorid, p.post_parent AS parentid
+            p.post_date AS date, p.post_author AS authorid, p.post_parent AS parentid,
+            COALESCE(NULLIF(u.display_name, ''), u.user_login, '') AS author
      FROM ${db.tables.posts} p
+     LEFT JOIN ${db.tables.users} u ON u."ID" = p.post_author
      WHERE ${conditions.join(" AND ")}
      ORDER BY p.post_modified DESC, p."ID" DESC`,
     params,
   );
-  return rows.map((row) => ({ ...row, parentId: row.parentid }));
+  return rows.map(({ authorid, parentid, ...row }) => ({
+    ...row,
+    authorId: Number(authorid),
+    parentId: Number(parentid),
+  }));
 }
 
 function categoryCondition(db: Awaited<ReturnType<typeof requestDb>>, alias: string) {

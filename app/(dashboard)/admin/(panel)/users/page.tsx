@@ -52,6 +52,7 @@ async function Users({
       <table className={listTable}>
         <thead>
           <tr>
+            <th className={`${listHeadCell} w-16`}>{messages.common.id}</th>
             <th className={listHeadCell}>{messages.users.login}</th>
             <th className={listHeadCell}>{messages.users.displayName}</th>
             <th className={listHeadCell}>{messages.users.email}</th>
@@ -62,6 +63,7 @@ async function Users({
         <tbody>
           {users.map((user) => (
             <tr key={user.id} className={listRow}>
+              <td className={`${listCell} text-[#646970]`}>{user.id}</td>
               <td className={listCell}>
                 <Link href={`/admin/users/${user.id}`} className={`font-semibold ${linkClass}`}>
                   {user.login}

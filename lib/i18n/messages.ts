@@ -81,6 +81,7 @@ export type Messages = {
       pages: string;
       categories: string;
       posts: string;
+      roles: string;
       settings: string;
       tags: string;
       setup: string;
@@ -90,6 +91,7 @@ export type Messages = {
   nav: {
     loading: string;
     loadingAdmin: string;
+    allUsers: string;
     appearance: string;
     categories: string;
     logout: string;
@@ -98,6 +100,7 @@ export type Messages = {
     overview: string;
     pages: string;
     posts: string;
+    roles: string;
     settings: string;
     tags: string;
     users: string;
@@ -118,6 +121,7 @@ export type Messages = {
     emptyNamed: string;
     errorFallback: string;
     errorTitle: string;
+    id: string;
     noResultsNamed: string;
     notFound: string;
     retry: string;
@@ -208,6 +212,19 @@ export type Messages = {
     role: string;
     subscriber: string;
     unset: string;
+  };
+  roles: {
+    capability: string;
+    capabilities: string;
+    documentation: string;
+    granted: string;
+    level: string;
+    levelNote: string;
+    notGranted: string;
+    role: string;
+    roleSlug: string;
+    roles: string;
+    userCount: string;
   };
   media: { empty: string; hint: string; image: string; upload: string; uploaded: string };
   menus: {
@@ -325,6 +342,7 @@ export const zhCN: Messages = {
       categories: "分类",
       pages: "页面",
       posts: "文章",
+      roles: "角色与权限",
       settings: "设置",
       tags: "标签",
       setup: "初始化",
@@ -334,6 +352,7 @@ export const zhCN: Messages = {
   nav: {
     loading: "正在加载…",
     loadingAdmin: "正在加载后台…",
+    allUsers: "所有用户",
     appearance: "外观",
     categories: "分类",
     logout: "退出",
@@ -342,6 +361,7 @@ export const zhCN: Messages = {
     overview: "概览",
     pages: "页面",
     posts: "文章",
+    roles: "角色与权限",
     settings: "设置",
     tags: "标签",
     users: "用户",
@@ -362,6 +382,7 @@ export const zhCN: Messages = {
     emptyNamed: "还没有{name}。",
     errorFallback: "请稍后重试。",
     errorTitle: "后台出错了",
+    id: "ID",
     noResultsNamed: "没有找到匹配的{name}。",
     notFound: "没有找到",
     retry: "重试",
@@ -452,6 +473,19 @@ export const zhCN: Messages = {
     role: "角色",
     subscriber: "订阅者",
     unset: "未设置",
+  },
+  roles: {
+    capability: "权限",
+    capabilities: "权限数",
+    documentation: "WordPress 文档",
+    granted: "已授予",
+    level: "级别",
+    levelNote: "表中仅列出具体权限，不包含旧版的 level_* 层级权限。",
+    notGranted: "未授予",
+    role: "角色",
+    roleSlug: "标识",
+    roles: "角色列表",
+    userCount: "用户数",
   },
   media: {
     empty: "还没有媒体。",
@@ -621,6 +655,7 @@ const en: Messages = {
       categories: "Categories",
       pages: "Pages",
       posts: "Posts",
+      roles: "Roles & Capabilities",
       settings: "Settings",
       tags: "Tags",
       setup: "Setup",
@@ -630,6 +665,7 @@ const en: Messages = {
   nav: {
     loading: "Loading…",
     loadingAdmin: "Loading admin…",
+    allUsers: "All Users",
     appearance: "Appearance",
     categories: "Categories",
     logout: "Log out",
@@ -638,6 +674,7 @@ const en: Messages = {
     overview: "Overview",
     pages: "Pages",
     posts: "Posts",
+    roles: "Roles & Capabilities",
     settings: "Settings",
     tags: "Tags",
     users: "Users",
@@ -658,6 +695,7 @@ const en: Messages = {
     emptyNamed: "No {name} yet.",
     errorFallback: "Please try again.",
     errorTitle: "Something went wrong",
+    id: "ID",
     noResultsNamed: "No matching {name} found.",
     notFound: "Not found",
     retry: "Try again",
@@ -748,6 +786,19 @@ const en: Messages = {
     role: "Role",
     subscriber: "Subscriber",
     unset: "Not set",
+  },
+  roles: {
+    capability: "Capability",
+    capabilities: "Capabilities",
+    documentation: "WordPress Documentation",
+    granted: "Granted",
+    level: "Level",
+    levelNote: "Only concrete capabilities are listed; legacy level_* capabilities are omitted.",
+    notGranted: "Not granted",
+    role: "Role",
+    roleSlug: "Slug",
+    roles: "Roles",
+    userCount: "Users",
   },
   media: {
     empty: "No media yet.",

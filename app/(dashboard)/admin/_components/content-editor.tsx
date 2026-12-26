@@ -10,7 +10,9 @@ import { getAdminMessages } from "@/lib/i18n/admin";
 import { fill } from "@/lib/i18n/messages";
 import { getEnv } from "@/lib/env";
 import { listMedia } from "@/lib/media";
+import { getSession } from "@/lib/session";
 import { contentPath } from "@/lib/slug";
+import { listUsers } from "@/lib/users";
 import { EditorForm } from "./editor-form";
 import { FeaturedImageField } from "./featured-image-field";
 import { SelectField, TextArea, TextField } from "./fields";
@@ -30,6 +32,11 @@ export async function ContentEditor({
   saved?: boolean;
 }) {
   const messages = await getAdminMessages();
+  const session = await getSession();
+  const canAssignAuthor =
+    session?.capabilities.includes(type === "post" ? "edit_others_posts" : "edit_others_pages") ??
+    false;
+  const users = canAssignAuthor ? await listUsers() : [];
   const media = (await listMedia())
     .filter((entry) => entry.url.startsWith("/media/"))
     .map((entry) => ({ id: entry.id, title: entry.title, url: entry.url }));
@@ -83,15 +90,30 @@ export async function ContentEditor({
             </>
           }
           publishFields={
-            <SelectField
-              label={messages.common.status}
-              name="status"
-              defaultValue={item?.status ?? "draft"}
-              options={[
-                { value: "draft", label: messages.content.draft },
-                { value: "publish", label: messages.content.publish },
-              ]}
-            />
+            <>
+              <SelectField
+                label={messages.common.status}
+                name="status"
+                defaultValue={item?.status ?? "draft"}
+                options={[
+                  { value: "draft", label: messages.content.draft },
+                  { value: "publish", label: messages.content.publish },
+                ]}
+              />
+              {canAssignAuthor && session ? (
+                <SelectField
+                  label={messages.users.author}
+                  name="author_id"
+                  defaultValue={String(item?.authorId ?? session.id)}
+                  options={users.map((entry) => ({
+                    value: String(entry.id),
+                    label: entry.displayName || entry.login,
+                  }))}
+                />
+              ) : (
+                <input type="hidden" name="author_id" value={session?.id ?? 0} />
+              )}
+            </>
           }
           extra={
             type === "post" ? (

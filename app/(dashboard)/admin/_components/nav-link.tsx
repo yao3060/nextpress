@@ -79,6 +79,40 @@ export function PostsMenu({
   );
 }
 
+export function UsersMenu({
+  users,
+  allUsers,
+  roles,
+}: {
+  users: string;
+  allUsers: string;
+  roles: string;
+}) {
+  const pathname = usePathname();
+  const section = pathname.startsWith("/admin/users") || pathname.startsWith("/admin/roles");
+  return (
+    <div className="group/users relative">
+      <NavLink href="/admin/users" active={section} icon="users">
+        {users}
+      </NavLink>
+      <div
+        className={
+          section
+            ? "bg-wp-submenu py-1"
+            : "absolute top-0 left-full z-40 hidden w-40 bg-wp-submenu py-1 shadow-[0_3px_5px_rgba(0,0,0,0.2)] group-hover/users:block group-focus-within/users:block"
+        }
+      >
+        <NavLink href="/admin/users" nested>
+          {allUsers}
+        </NavLink>
+        <NavLink href="/admin/roles" nested>
+          {roles}
+        </NavLink>
+      </div>
+    </div>
+  );
+}
+
 export function AppearanceMenu({ appearance, menus }: { appearance: string; menus: string }) {
   const pathname = usePathname();
   const section = pathname.startsWith("/admin/appearance");

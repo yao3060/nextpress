@@ -10,7 +10,7 @@ import { can, getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { I18nProvider } from "./i18n";
 import { LogoutButton } from "./logout-button";
-import { AppearanceMenu, NavLink, PostsMenu } from "./nav-link";
+import { AppearanceMenu, NavLink, PostsMenu, UsersMenu } from "./nav-link";
 
 export function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -84,9 +84,11 @@ async function PanelShell({ children }: { children: React.ReactNode }) {
               <AppearanceMenu appearance={messages.nav.appearance} menus={messages.nav.menus} />
             ) : null}
             {can(user, "list_users") ? (
-              <NavLink href="/admin/users" icon="users">
-                {messages.nav.users}
-              </NavLink>
+              <UsersMenu
+                users={messages.nav.users}
+                allUsers={messages.nav.allUsers}
+                roles={messages.nav.roles}
+              />
             ) : null}
             {can(user, "manage_options") ? (
               <NavLink href="/admin/settings" icon="settings">

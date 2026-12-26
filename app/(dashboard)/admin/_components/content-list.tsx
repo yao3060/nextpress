@@ -154,22 +154,26 @@ export async function ContentList({
         <table className={listTable}>
           <thead>
             <tr>
+              <th className={`${listHeadCell} w-16`}>{messages.common.id}</th>
               <th className={listHeadCell}>{messages.common.title}</th>
+              <th className={listHeadCell}>{messages.users.author}</th>
               {terms ? <th className={listHeadCell}>{messages.nav.categories}</th> : null}
               {terms ? <th className={listHeadCell}>{messages.nav.tags}</th> : null}
-              <th className={listHeadCell}>{messages.common.status}</th>
-              <th className={listHeadCell}>{messages.common.date}</th>
+              <th className={`${listHeadCell} min-w-[100px]`}>{messages.common.status}</th>
+              <th className={`${listHeadCell} min-w-[150px]`}>{messages.common.date}</th>
               <th className={listHeadCell} />
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
               <tr key={item.id} className={listRow}>
+                <td className={`${listCell} text-[#646970]`}>{item.id}</td>
                 <td className={listCell}>
                   <Link href={`${href}/${item.id}`} className={`font-semibold ${linkClass}`}>
                     {item.title || messages.common.untitled}
                   </Link>
                 </td>
+                <td className={listCell}>{item.author || "—"}</td>
                 {terms ? (
                   <td className={listCell}>
                     {terms
@@ -186,9 +190,12 @@ export async function ContentList({
                       .join("、")}
                   </td>
                 ) : null}
-                <td className={listCell}>{statusLabel(item.status, messages)}</td>
-                <td className={listCell}>
-                  {formatStoredDate(item.date, settings.dateFormat, session?.locale)}
+                <td className={`${listCell} min-w-[100px]`}>
+                  {statusLabel(item.status, messages)}
+                </td>
+                <td className={`${listCell} min-w-[150px] whitespace-nowrap`}>
+                  {formatStoredDate(item.date, settings.dateFormat, session?.locale)}{" "}
+                  {formatStoredDate(item.date, settings.timeFormat, session?.locale)}
                 </td>
                 <td className={`${listCell} text-right whitespace-nowrap`}>
                   {item.status === "publish" ? (

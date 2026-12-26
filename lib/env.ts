@@ -1,6 +1,7 @@
 import { loadEnvConfig } from "@next/env";
 
 export type DatabaseDriver = "sqlite" | "postgres";
+export type DbConnection = "sqlite" | "pgsql";
 
 export type AppEnv = {
   nodeEnv: "development" | "production" | "test";
@@ -24,7 +25,8 @@ export function ensureEnvLoaded() {
 export function getEnv(): AppEnv {
   ensureEnvLoaded();
   const nodeEnv = resolveNodeEnv(process.env.NODE_ENV);
-  const { databaseUrl, driver } = resolveDatabase(nodeEnv, process.env.DATABASE_URL);
+  const connection = resolveConnection(process.env.DB_CONNECTION);
+  const { databaseUrl, driver } = resolveDatabase(nodeEnv, process.env.DATABASE_URL, connection);
   return {
     nodeEnv,
     databaseUrl,
@@ -42,9 +44,44 @@ function resolveNodeEnv(value: string | undefined): AppEnv["nodeEnv"] {
   return "development";
 }
 
-function resolveDatabase(nodeEnv: AppEnv["nodeEnv"], raw: string | undefined) {
+function resolveConnection(raw: string | undefined): DbConnection | undefined {
+  const value = raw?.trim().toLowerCase();
+  if (!value) return undefined;
+  if (value === "sqlite" || value === "pgsql") return value;
+  throw new Error("DB_CONNECTION 只能是 sqlite 或 pgsql。");
+}
+
+function isPostgresUrl(value: string) {
+  return value.startsWith("postgres://") || value.startsWith("postgresql://");
+}
+
+function resolveDatabase(
+  nodeEnv: AppEnv["nodeEnv"],
+  raw: string | undefined,
+  connection: DbConnection | undefined,
+) {
+  const configuredUrl = raw?.trim() ?? "";
+  if (connection === "sqlite") {
+    if (nodeEnv === "production") {
+      throw new Error("生产环境不能使用 SQLite（DB_CONNECTION=sqlite），请使用 pgsql。");
+    }
+    const databaseUrl =
+      configuredUrl.startsWith("file:") || configuredUrl === ":memory:"
+        ? configuredUrl
+        : "file:./data/nextpress.sqlite";
+    return { databaseUrl, driver: "sqlite" as const };
+  }
+  if (connection === "pgsql") {
+    if (!isPostgresUrl(configuredUrl)) {
+      throw new Error(
+        "DB_CONNECTION=pgsql 时，DATABASE_URL 必须是 postgres:// 或 postgresql:// 开头的连接串。",
+      );
+    }
+    return { databaseUrl: configuredUrl, driver: "postgres" as const };
+  }
+
   const databaseUrl =
-    raw?.trim() || (nodeEnv === "production" ? "" : "file:./data/nextpress.sqlite");
+    configuredUrl || (nodeEnv === "production" ? "" : "file:./data/nextpress.sqlite");
   if (!databaseUrl) {
     throw new Error("生产环境必须设置 DATABASE_URL，使用 Postgres 或 Neon 连接串。");
   }
@@ -56,7 +93,7 @@ function resolveDatabase(nodeEnv: AppEnv["nodeEnv"], raw: string | undefined) {
     }
     return { databaseUrl, driver: "sqlite" as const };
   }
-  if (databaseUrl.startsWith("postgres://") || databaseUrl.startsWith("postgresql://")) {
+  if (isPostgresUrl(databaseUrl)) {
     return { databaseUrl, driver: "postgres" as const };
   }
   throw new Error("DATABASE_URL 必须以 file:、postgres:// 或 postgresql:// 开头。");
